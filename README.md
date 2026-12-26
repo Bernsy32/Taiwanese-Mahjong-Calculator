@@ -1,6 +1,6 @@
-# Fanwanese Mahjong Calculator
+# Tanwanese Mahjong Calculator
 
-Calculates payouts for Fanwanese (16-tile) mahjong: base (底) + fan (番) × per-fan value; self-draw (自摸) is paid by all three opponents.
+Calculates payouts for Tanwanese (16-tile) mahjong: base (底) + fan (番) × per-fan value; self-draw (自摸) is paid by all three opponents.
 
 ## Develop
 
