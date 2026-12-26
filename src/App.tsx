@@ -1,0 +1,262 @@
+import { useMemo, useState } from 'react';
+import type { Situation } from './scoring/score';
+import type { Group } from './scoring/decompose';
+import { groupTiles } from './scoring/decompose';
+import { type OpenGroup, scoreTiles } from './scoring/fromTiles';
+import { winnerTotal } from './scoring/payment';
+import { loadApiKey, saveApiKey } from './vision/apiKey';
+import { TileFace } from './TileFace';
+import { type Tile, FLOWER_CHARS, FLOWER_ICONS, WIND_NAMES, flowerName, flowerNumber, isHonour, suitOf, tileName } from './scoring/tiles';
+
+
+const ROWS: Tile[][] = [0, 1, 2].map(s => Array.from({ length: 9 }, (_, i) => s * 9 + i)).concat([[27, 28, 29, 30, 31, 32, 33]]);
+const MAX_TILES = 22; // 17 + five kongs
+
+const SITUATION_FLAGS: { key: keyof Situation; label: string }[] = [
+  { key: 'heavenly', label: '天胡' }, { key: 'earthly', label: '地胡' }, { key: 'human', label: '人胡' },
+  { key: 'within7', label: '七隻內' }, { key: 'within10', label: '十隻內' },
+  { key: 'riverBottom', label: '河底撈魚' }, { key: 'seaBottom', label: '海底撈魚' },
+  { key: 'kongFlowerDraw', label: '槓上花上摸' }, { key: 'flowerKongDraw', label: '花上槓上摸' },
+  { key: 'doubleWin', label: '一炮雙響' }, { key: 'tripleWin', label: '一炮三響' },
+  { key: 'oneRobsSeven', label: '一搶七' }, { key: 'sevenRobsOne', label: '七搶一' },
+];
+const SITUATION_COUNTS: { key: 'kongDraw' | 'robKong' | 'flowerDraw'; label: string; unit: string }[] = [
+  { key: 'kongDraw', label: '槓上摸', unit: '槓' },
+  { key: 'robKong', label: '搶槓', unit: '槓' },
+  { key: 'flowerDraw', label: '花上摸', unit: '花' },
+];
+
+const suitClass = (t: Tile) => (isHonour(t) ? 'honour' : ['wan', 'tong', 'suo'][suitOf(t)]);
+
+function TileButton({ t, onClick, extra = '', disabled }: { t: Tile; onClick?: () => void; extra?: string; disabled?: boolean }) {
+  const drawn = !isHonour(t) && suitOf(t) > 0;
+  return (
+    <button type="button" className={`tile ${suitClass(t)} ${drawn ? 'drawn' : ''} ${extra}`} onClick={onClick} disabled={disabled}
+      aria-label={tileName(t)} title={tileName(t)}>
+      {drawn ? <TileFace t={t} /> : tileName(t)}
+    </button>
+  );
+}
+
+const isOpen = (g: Group) => g.declared && !g.concealedKong;
+export default function App() {
+  const [tiles, setTiles] = useState<Tile[]>([]);
+  /** Position of the winning tile in `tiles` (entry order); null = the last tile entered. */
+  const [winIdx, setWinIdx] = useState<number | null>(null);
+  const [open, setOpen] = useState<OpenGroup[]>([]);
+  const [flowers, setFlowers] = useState<number[]>([]);
+  const [seatWind, setSeatWind] = useState(0);
+  const [roundWind, setRoundWind] = useState(0);
+  const [selfDrawn, setSelfDrawn] = useState(false);
+  const [situation, setSituation] = useState<Situation>({});
+  const [seen, setSeen] = useState<Record<number, number>>({});
+  const [base, setBase] = useState(10);
+  const [perFan, setPerFan] = useState(1);
+  const [apiKey, setApiKey] = useState(loadApiKey);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [vision, setVision] = useState<{ busy: boolean; message: string; error?: boolean }>({ busy: false, message: '' });
+
+  const count = (t: Tile) => tiles.filter(x => x === t).length;
+  const winIndex = winIdx ?? (tiles.length ? tiles.length - 1 : null);
+  const winTile: Tile | null = winIndex === null ? null : tiles[winIndex];
+
+  function addTile(t: Tile) {
+    if (count(t) >= 4 || tiles.length >= MAX_TILES) return;
+    setTiles(ts => [...ts, t]);
+  }
+  function removeAt(i: number) {
+    setTiles(ts => ts.filter((_, j) => j !== i));
+    setWinIdx(w => (w === null || w < i ? w : w === i ? null : w - 1));
+  }
+  function deleteLast() {
+    if (tiles.length) removeAt(tiles.length - 1);
+  }
+  function startOver() {
+    setTiles([]); setWinIdx(null); setOpen([]); setFlowers([]);
+    setSeen({}); setSituation({}); setSelfDrawn(false); setVision({ busy: false, message: '' });
+  }
+
+  async function recognize() {
+    if (!photo || !apiKey) return;
+    setVision({ busy: true, message: 'Reading tiles…' });
+    try {
+      const { imageToBase64, recognizeHand } = await import('./vision/recognize');
+      const r = await recognizeHand(apiKey, await imageToBase64(photo));
+      const meldTiles = r.melds.flatMap(m => groupTiles({ kind: m.kind === 'chow' ? 'chow' : m.kind === 'pung' ? 'pung' : 'kong', tile: m.tile, declared: true, concealedKong: false, hasWin: false, exposed: true }));
+      setTiles([...meldTiles, ...r.concealed]); setWinIdx(null);
+      setOpen(r.melds.filter(m => m.kind !== 'ankong').map(m => ({ kind: m.kind === 'minkong' ? 'kong' : m.kind as 'chow' | 'pung', tile: m.tile })));
+      setFlowers(r.flowers); setSeen({});
+      const n = r.concealed.length + meldTiles.length;
+      setVision({ busy: false, message: `Found ${n} tiles${r.flowers.length ? ` and ${r.flowers.length} flower(s)` : ''}. Fix any mistakes, then tap the tile you won on.${r.notes ? ` Note: ${r.notes}` : ''}` });
+    } catch (e) {
+      setVision({ busy: false, error: true, message: `Could not read the photo: ${e instanceof Error ? e.message : String(e)}` });
+    }
+  }
+
+  const result = useMemo(() => {
+    if (tiles.length < 17 || winTile === null) return null;
+    return scoreTiles({ tiles, winTile, open, selfDrawn, seatWind, roundWind, flowers, seen, situation });
+  }, [tiles, winTile, open, selfDrawn, seatWind, roundWind, flowers, seen, situation]);
+
+  function toggleGroup(g: Group) {
+    const kind = g.kind as OpenGroup['kind'];
+    if (isOpen(g)) {
+      setOpen(o => { const i = o.findIndex(x => x.kind === kind && x.tile === g.tile); return o.filter((_, j) => j !== i); });
+    } else {
+      setOpen(o => [...o, { kind, tile: g.tile }]);
+    }
+  }
+
+  const kongs = Math.max(0, tiles.length - 17);
+
+  return (
+    <main>
+      <h1>Taiwanese Mahjong Calculator</h1>
+
+      <section>
+        <div className="row">
+          <label>Round wind (圈) <select value={roundWind} onChange={e => setRoundWind(Number(e.target.value))}>
+            {WIND_NAMES.map((w, i) => <option key={w} value={i}>{w}</option>)}</select></label>
+          <label>Seat (位) <select value={seatWind} onChange={e => setSeatWind(Number(e.target.value))}>
+            {WIND_NAMES.map((w, i) => <option key={w} value={i}>{w}</option>)}</select></label>
+          <label><input type="checkbox" checked={selfDrawn} onChange={e => setSelfDrawn(e.target.checked)} /> 自摸</label>
+        </div>
+      </section>
+
+      <details className="photo">
+        <summary>From a photo</summary>
+        <div className="row">
+          <input type="file" accept="image/*" capture="environment" onChange={e => setPhoto(e.target.files?.[0] ?? null)} />
+          <button type="button" disabled={!photo || !apiKey || vision.busy} onClick={recognize}>{vision.busy ? 'Reading…' : 'Recognize tiles'}</button>
+        </div>
+        <div className="row">
+          <label>Anthropic API key <input type="password" value={apiKey} placeholder="sk-ant-…" autoComplete="off"
+            onChange={e => { setApiKey(e.target.value.trim()); saveApiKey(e.target.value.trim()); }} /></label>
+          <span className="muted">Kept in this browser only.</span>
+        </div>
+      </details>
+      {vision.message && <p className={vision.error ? 'error' : ''}>{vision.message}</p>}
+
+      <section>
+        <div className="palette">
+          {ROWS.map((row, i) => (
+            <div key={i} className="tiles">{row.map(t => <TileButton key={t} t={t} onClick={() => addTile(t)} disabled={count(t) >= 4} />)}</div>
+          ))}
+        </div>
+        <div className="tiles flowers">
+          {[1, 2, 3, 4, 5, 6, 7, 8].map(f => (
+            <button type="button" key={f} className={`tile flower ${f <= 4 ? 'red' : 'blue'} ${flowers.includes(f) ? 'on' : ''}`}
+              onClick={() => setFlowers(fs => (fs.includes(f) ? fs.filter(x => x !== f) : [...fs, f].sort()))}
+              aria-label={flowerName(f)} title={flowerName(f)}>
+              <span className="fnum">{flowerNumber(f)}</span>
+              <span className="ficon">{FLOWER_ICONS[f - 1]}</span>
+              <span className="fname">{FLOWER_CHARS[f - 1]}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h2>
+          Your hand <span className="muted">
+            {tiles.length}/17{kongs ? ` + ${kongs} (kong${kongs > 1 ? 's' : ''})` : ''}
+            {flowers.length ? ` · ${flowers.map(flowerName).join(' ')}` : ''}
+          </span>
+        </h2>
+
+        <div className="tiles hand">
+          {tiles.map((t, i) => (
+            <span key={i} className="hand-tile">
+              <TileButton t={t} extra={i === winIndex ? 'win' : ''} onClick={() => setWinIdx(i)} />
+              <button type="button" className="x" aria-label={`Remove ${tileName(t)}`} onClick={() => removeAt(i)}>×</button>
+            </span>
+          ))}
+        </div>
+
+        <div className="row">
+          <button type="button" className="delete" disabled={tiles.length === 0} onClick={deleteLast}>⌫ Delete</button>
+          <button type="button" onClick={startOver}>Clear</button>
+        </div>
+        <p className="muted">
+          {tiles.length < 17 ? `${17 - tiles.length} more to go. ` : ''}
+          Tap a tile to make it the winning tile (gold outline; the last tile entered by default). Tap × to remove a tile.
+        </p>
+      </section>
+
+      {result && (
+        <>
+          <section className="result">
+            <h2>Fan (番)</h2>
+            {!result.ok && <p className="error">{result.error}</p>}
+            {result.ok && (
+              <>
+                {result.special && <p><strong>{result.special}</strong></p>}
+                {result.groups.length > 0 && (
+                  <>
+                    <p className="muted">How the hand groups — tap 明 / 暗 to say whether a set was on the table:</p>
+                    <div className="groups">
+                      {result.groups.map((g, i) => (
+                        <div key={i} className={`group ${isOpen(g) ? 'open' : ''}`}>
+                          <div className="tiles">
+                            {groupTiles(g).map((t, j) => (
+                              <TileButton key={j} t={t} extra={g.hasWin && t === winTile && j === groupTiles(g).indexOf(t) ? 'win' : ''} />
+                            ))}
+                          </div>
+                          {g.kind === 'pair' ? <span className="muted">眼</span>
+                            : g.hasWin && g.kind !== 'kong' ? <span className="muted">胡</span>
+                            : <button type="button" className="toggle" onClick={() => toggleGroup(g)}>{isOpen(g) ? '明' : '暗'}</button>}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+                <table>
+                  <tbody>
+                    {result.items.map(i => (
+                      <tr key={i.name}><td>{i.name}{i.count > 1 ? ` ×${i.count}` : ''}</td><td className="num">{i.fan * i.count}</td></tr>
+                    ))}
+                  </tbody>
+                  <tfoot><tr><td>Total</td><td className="num">{result.total}</td></tr></tfoot>
+                </table>
+                <div className="row">
+                  <label>Base (底) <input type="number" min={0} value={base} onChange={e => setBase(Number(e.target.value))} /></label>
+                  <label>Per fan (番) <input type="number" min={0} value={perFan} onChange={e => setPerFan(Number(e.target.value))} /></label>
+                </div>
+                <p>Winner receives: <strong>{winnerTotal({ base, perFan }, result.total, selfDrawn)}</strong></p>
+              </>
+            )}
+          </section>
+
+          {result.waits.length > 0 && result.waits.length <= 2 && !selfDrawn && (
+            <section>
+              <h2>見光 <span className="muted">(copies of each waiting tile seen outside your hand, for 四絕/八絕)</span></h2>
+              <div className="row">
+                {result.waits.map(w => (
+                  <label key={w}><TileButton t={w} /> <input type="number" min={0} max={4} value={seen[w] ?? 0}
+                    onChange={e => setSeen(s => ({ ...s, [w]: Math.max(0, Number(e.target.value)) }))} /></label>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section>
+            <h2>Situation</h2>
+            <div className="checks">
+              {SITUATION_FLAGS.map(f => (
+                <label key={f.key}><input type="checkbox" checked={!!situation[f.key]}
+                  onChange={e => setSituation(s => ({ ...s, [f.key]: e.target.checked }))} /> {f.label}</label>
+              ))}
+              {SITUATION_COUNTS.map(c => (
+                <label key={c.key}>{c.label} <select value={situation[c.key] ?? 0}
+                  onChange={e => setSituation(s => ({ ...s, [c.key]: Number(e.target.value) }))}>
+                  <option value={0}>—</option>
+                  {[1, 2, 3, 4].map(n => <option key={n} value={n}>{n}{n === 4 ? '+' : ''}{c.unit}</option>)}
+                </select></label>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+    </main>
+  );
+}

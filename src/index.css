@@ -1,0 +1,65 @@
+body { font-family: system-ui, 'Microsoft JhengHei', sans-serif; margin: 0; padding: 1.5rem; background: #f6f5f0; color: #222; }
+main { max-width: 52rem; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem; }
+h1 { margin: 0; font-size: 1.6rem; }
+h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+section { background: #fff; border-radius: 8px; padding: 0.9rem 1rem; }
+.row, .checks { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center; }
+.checks label { min-width: 7rem; }
+.tiles { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; align-items: center; }
+.palette .tiles { margin: 2px 0; }
+.tile {
+  min-width: 2.6rem; height: 3.2rem; padding: 0 2px; border: 1px solid #bbb; border-radius: 5px;
+  background: #fffdf5; font-size: 0.95rem; cursor: pointer; writing-mode: vertical-rl; text-orientation: upright;
+}
+.tile.wan { color: #b3261e; }
+.tile.tong { color: #1d4ed8; }
+.tile.suo { color: #15803d; }
+.tile.honour { color: #222; font-size: 1.2rem; writing-mode: horizontal-tb; }
+.tile.win { outline: 3px solid #e0a100; }
+.tile.flower { writing-mode: horizontal-tb; opacity: 0.45; }
+.tile.flower.on { opacity: 1; border-width: 2px; }
+.tile.flower.red { color: #b3261e; }
+.tile.flower.blue { color: #1d4ed8; }
+.muted { color: #777; font-weight: normal; font-size: 0.85rem; }
+.error { color: #b3261e; }
+table { border-collapse: collapse; min-width: 16rem; margin-bottom: 0.75rem; }
+td { padding: 2px 8px; border-bottom: 1px solid #eee; }
+td.num { text-align: right; }
+tfoot td { font-weight: bold; border-top: 2px solid #222; }
+input[type='number'] { width: 4.5rem; }
+input[type='password'] { width: 16rem; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: #222; color: #fff; border: 1px solid #222; border-radius: 5px; padding: 0.45rem 1rem; cursor: pointer; }
+.tile:disabled { opacity: 0.3; }
+.groups { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 10px; }
+.group { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 6px; background: #f3f1ea; }
+.group.open { background: #e2ecf9; }
+.toggle { padding: 0.15rem 0.9rem; border: 1px solid #888; border-radius: 12px; background: #fff; cursor: pointer; }
+.group.open .toggle { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+button.delete { padding: 0.45rem 1rem; border: 1px solid #b3261e; color: #b3261e; background: #fff; border-radius: 5px; cursor: pointer; font-size: 1rem; }
+@media (max-width: 480px) {
+  body { padding: 0.5rem; }
+  section { padding: 0.6rem; }
+  .tiles { gap: 3px; }
+  .tile { min-width: 0; width: calc((100vw - 3.5rem) / 9); height: 2.9rem; font-size: 0.8rem; }
+  .tile.honour { font-size: 1rem; }
+}
+.tile.drawn { writing-mode: horizontal-tb; padding: 3px; display: inline-flex; align-items: center; justify-content: center; }
+.tile .face { width: 100%; height: 100%; display: block; }
+details.photo { background: #fff; border-radius: 8px; padding: 0.7rem 1rem; }
+details.photo summary { cursor: pointer; font-weight: 600; }
+details.photo .row { margin-top: 0.5rem; }
+/* Palette rows always fit the screen: tiles shrink instead of wrapping. */
+.palette .tiles, .tiles.flowers { flex-wrap: nowrap; }
+.palette .tile, .tiles.flowers .tile { flex: 1 1 0; min-width: 0; max-width: 2.8rem; width: auto; }
+.row { min-width: 0; }
+.tile.flower { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; line-height: 1; }
+.tile.flower .fnum { position: absolute; top: 2px; left: 3px; font-size: 0.7rem; font-weight: 700; }
+.tile.flower .ficon { font-size: 1.15rem; }
+.tile.flower .fname { font-size: 0.75rem; margin-top: 2px; }
+.hand-tile { position: relative; display: inline-flex; }
+.hand-tile .x {
+  position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; padding: 0; border-radius: 50%;
+  border: 1px solid #b3261e; background: #fff; color: #b3261e; font-size: 14px; line-height: 17px; cursor: pointer;
+}
+.tiles.hand { gap: 9px 6px; padding-top: 6px; }

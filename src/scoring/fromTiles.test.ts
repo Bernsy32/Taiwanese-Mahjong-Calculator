@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { type TilesInput, scoreTiles } from './fromTiles';
+import { parseTiles } from './tiles';
+
+const t = (s: string) => parseTiles(s)[0];
+const base = (tiles: string, win: string, extra: Partial<TilesInput> = {}): TilesInput => ({
+  tiles: parseTiles(tiles), winTile: t(win), open: [], selfDrawn: false, seatWind: 0, roundWind: 0, flowers: [], ...extra,
+});
+const names = (i: TilesInput) => scoreTiles(i).items.map(x => x.name);
+
+describe('scoreTiles', () => {
+  it('finds the sets without being told', () => {
+    const r = scoreTiles(base('555z 666z 777z 123m 456m 99m', '9m'));
+    expect(r.total).toBe(128);
+    expect(r.groups.map(g => g.kind).sort()).toEqual(['chow', 'chow', 'pair', 'pung', 'pung', 'pung']);
+  });
+
+  it('an 18th tile makes a set of four a kong (暗槓 by default)', () => {
+    const r = scoreTiles(base('2222m 456m 234p 567s 678s 22z', '8s'));
+    expect(r.ok).toBe(true);
+    expect(r.items.map(x => x.name)).toContain('暗槓');
+    expect(r.groups.find(g => g.kind === 'kong')?.concealedKong).toBe(true);
+  });
+
+  it('marking the kong 明 makes it 明槓 and drops 門清', () => {
+    const n = names(base('2222m 456m 234p 567s 678s 22z', '8s', { open: [{ kind: 'kong', tile: t('2m') }] }));
+    expect(n).toContain('明槓');
+    expect(n).not.toContain('門清');
+  });
+
+  it('with 17 tiles four of a kind is not a kong (四歸)', () => {
+    const n = names(base('666m 678m 123p 456s 789s 11z', '1z'));
+    expect(n.some(x => x.startsWith('四歸二'))).toBe(true);
+    expect(n).not.toContain('暗槓');
+  });
+
+  it('a 明 pung drops 門清 and counts as exposed', () => {
+    const open = { open: [{ kind: 'pung' as const, tile: t('5z') }] };
+    const r = scoreTiles(base('555z 666z 777z 123m 456m 99m', '9m', open));
+    expect(r.items.map(x => x.name)).not.toContain('門清');
+    expect(r.items.map(x => x.name)).toContain('兩暗間');
+    expect(r.groups.find(g => g.tile === t('5z'))?.declared).toBe(true);
+  });
+
+  it('too few tiles', () => {
+    expect(scoreTiles(base('123m', '1m')).ok).toBe(false);
+  });
+});
