@@ -80,3 +80,13 @@ it('a 明 mark that no longer fits after editing tiles does not block the other 
   fireEvent.click(screen.getAllByText('暗')[0]);          // marking another set still works
   expect(screen.getAllByText('明').length).toBe(1);
 });
+
+it('番數表 lists every fan item and closes', () => {
+  render(<App />);
+  fireEvent.click(screen.getByText('番數表'));
+  const sheet = screen.getByRole('dialog');
+  expect(within(sheet).getByText('間間胡')).toBeTruthy();
+  expect(within(sheet).getByText('2n+1')).toBeTruthy();
+  fireEvent.click(within(sheet).getByLabelText('Close'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});

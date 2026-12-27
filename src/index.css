@@ -36,7 +36,8 @@ button.primary { background: #222; color: #fff; border: 1px solid #222; border-r
 .group.open { background: #e2ecf9; }
 .toggle { padding: 0.15rem 0.9rem; border: 1px solid #888; border-radius: 12px; background: #fff; cursor: pointer; }
 .group.open .toggle { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
-button.delete { padding: 0.45rem 1rem; border: 1px solid #b3261e; color: #b3261e; background: #fff; border-radius: 5px; cursor: pointer; font-size: 1rem; }
+button.delete { min-width: 6.5rem; padding: 0.45rem 1rem; border: 1px solid #b3261e; color: #b3261e; background: #fff; border-radius: 5px; cursor: pointer; font-size: 1rem; }
+button.clear { min-width: 6.5rem; padding: 0.45rem 1rem; font-size: 1rem; border-radius: 999px; }
 @media (max-width: 480px) {
   body { padding: 0.5rem; }
   section { padding: 0.6rem; }
@@ -91,3 +92,18 @@ label.file-pick input[type="file"] { position: absolute; inset: 0; opacity: 0; c
 button.link { background: none; border: none; padding: 0; color: #1d4ed8; text-decoration: underline; cursor: pointer; }
 .setup-link { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; margin-top: .4rem; }
 .setup-link img { border: 1px solid #ddd; border-radius: 6px; background: #fff; }
+
+/* Phones: no double-tap zoom. */
+html, body, button, input, select, label { touch-action: manipulation; }
+
+/* 番數表 */
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.list-btn { padding: .35rem .8rem; border: 1px solid #222; border-radius: 6px; background: #fff; font-size: .95rem; cursor: pointer; white-space: nowrap; }
+.overlay { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.4); display: flex; justify-content: center; align-items: flex-start; padding: 1rem; overflow-y: auto; }
+.sheet { background: #fff; border-radius: 10px; padding: .75rem 1rem 1rem; width: 100%; max-width: 32rem; }
+.sheet-head { position: sticky; top: -1rem; background: #fff; display: flex; justify-content: space-between; align-items: center; padding: .25rem 0; }
+.sheet-head h2 { margin: 0; }
+.close { border: none; background: none; font-size: 1.2rem; cursor: pointer; padding: .25rem .5rem; }
+.fan-cat h3 { margin: .9rem 0 .25rem; font-size: .95rem; color: #555; }
+.fan-cat table { width: 100%; min-width: 0; margin: 0; }
+.fan-note { font-size: .78rem; color: #6b7280; margin-top: 1px; }

@@ -45,4 +45,12 @@ describe('scoreTiles', () => {
   it('too few tiles', () => {
     expect(scoreTiles(base('123m', '1m')).ok).toBe(false);
   });
+
+  it('a sequence counts in every combination: 兩相逢 ×2 and 老少上 ×2', () => {
+    const r = scoreTiles(base('999p 123m 789m 789m 789s 55m', '7m', { selfDrawn: true, open: [{ kind: 'pung', tile: t('9p') }] }));
+    const item = (n: string) => r.items.find(x => x.name === n);
+    expect(item('兩相逢')?.count).toBe(2);
+    expect(item('老少上')?.count).toBe(2);
+    expect(item('二般高')?.count).toBe(1);
+  });
 });

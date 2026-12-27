@@ -3,7 +3,7 @@ import type { Situation } from './scoring/score';
 import type { Group } from './scoring/decompose';
 import { groupTiles } from './scoring/decompose';
 import { type OpenGroup, scoreTiles } from './scoring/fromTiles';
-import { fanHelp } from './scoring/fanHelp';
+import { FAN_TABLE, fanHelp } from './scoring/fanHelp';
 import { type Dealer, dealerFan, settle } from './scoring/payment';
 import { loadApiKey, saveApiKey, setupLink, takeKeyFromLink } from './vision/apiKey';
 import { TileFace } from './TileFace';
@@ -46,6 +46,7 @@ export default function App() {
   const [winIdx, setWinIdx] = useState<number | null>(null);
   const [open, setOpen] = useState<OpenGroup[]>([]);
   const [helpFor, setHelpFor] = useState<string | null>(null);
+  const [showList, setShowList] = useState(false);
   // Tapping anywhere outside an open explanation bubble closes it.
   useEffect(() => {
     if (!helpFor) return;
@@ -107,8 +108,7 @@ export default function App() {
       setTiles([...meldTiles, ...r.concealed]); setWinIdx(null);
       setOpen(r.melds.filter(m => m.kind !== 'ankong').map(m => ({ kind: m.kind === 'minkong' ? 'kong' : m.kind as 'chow' | 'pung', tile: m.tile })));
       setFlowers(r.flowers); setSeen({});
-      const n = r.concealed.length + meldTiles.length;
-      setVision({ busy: false, message: `Found ${n} tiles${r.flowers.length ? ` and ${r.flowers.length} flower(s)` : ''}. Fix any mistakes, then tap the tile you won on.${r.notes ? ` Note: ${r.notes}` : ''}` });
+      setVision({ busy: false, message: '' });
     } catch (e) {
       setVision({ busy: false, error: true, message: `Could not read the photo: ${e instanceof Error ? e.message : String(e)}` });
     }
@@ -145,7 +145,35 @@ export default function App() {
 
   return (
     <main>
-      <h1>Taiwanese Mahjong Calculator</h1>
+      <div className="title-row">
+        <h1>Taiwanese Mahjong Calculator</h1>
+        <button type="button" className="list-btn" onClick={() => setShowList(true)}>番數表</button>
+      </div>
+      {showList && (
+        <div className="overlay" onClick={() => setShowList(false)}>
+          <div className="sheet" role="dialog" aria-label="番數表" onClick={e => e.stopPropagation()}>
+            <div className="sheet-head">
+              <h2>番數表</h2>
+              <button type="button" className="close" aria-label="Close" onClick={() => setShowList(false)}>✕</button>
+            </div>
+            {FAN_TABLE.map(c => (
+              <div key={c.cat} className="fan-cat">
+                <h3>{c.cat}</h3>
+                <table>
+                  <tbody>
+                    {c.items.map(([name, fan]) => (
+                      <tr key={name}>
+                        <td><div>{name}</div>{fanHelp(name) && <div className="fan-note">{fanHelp(name)}</div>}</td>
+                        <td className="num">{fan}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <section>
         <div className="row">
@@ -236,7 +264,7 @@ export default function App() {
 
         <div className="row">
           <button type="button" className="delete" disabled={tiles.length === 0} onClick={deleteLast}>⌫ Delete</button>
-          <button type="button" onClick={startOver}>Clear</button>
+          <button type="button" className="clear" onClick={startOver}>Clear</button>
         </div>
         <p className="muted">
           {tiles.length < 17 ? `${17 - tiles.length} more to go. ` : ''}

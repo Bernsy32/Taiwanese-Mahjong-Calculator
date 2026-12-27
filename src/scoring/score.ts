@@ -349,23 +349,27 @@ function setItems(h: HandInput, sets: Group[], pair: Group, all: Tile[], waits: 
       if (group.length >= 2) { const [nm, f] = tiered(group.length - 1, [['二般高', 5], ['三般高', 20], ['四般高', 40]]); plain.add(nm, f); }
     }
     const suitsUsed = bySuit.filter(g => g.length > 0);
+    // Each sequence counts in every combination it forms: 789萬 789萬 789索 is 兩相逢 ×2.
+    const combos = suitsUsed.reduce((a, g) => a * g.length, 1);
     if (suitsUsed.length === 3) {
       const hiddenAll = suitsUsed.every(g => g.some(c => !c.exposed));
-      plain.add(hiddenAll ? '三相逢（暗）' : '三相逢（明）', hiddenAll ? 20 : 10);
-    } else if (suitsUsed.length === 2) plain.add('兩相逢', 3);
+      plain.add(hiddenAll ? '三相逢（暗）' : '三相逢（明）', hiddenAll ? 20 : 10, combos);
+    } else if (suitsUsed.length === 2) plain.add('兩相逢', 3, combos);
     const same = new Items();
     if (cs.length >= 5) same.add('五同順', 40); else if (cs.length === 4) same.add('四同順', 20);
     it.merge(same.list.length && totalOf(same.list) > totalOf(plain.list) ? same : plain);
   }
 
   // 老少
-  let oldYoungPung = 0, oldYoungChow = 0;
+  // 老少上 counts every 123/789 pairing: 123萬 789萬 789萬 is 老少上 ×2.
+  let oldYoungPung = 0, oldYoungChow = 0, oldYoungChowPairs = 0;
   for (let s = 0; s < 3; s++) {
     if (suitedPungs.some(p => p.tile === s * 9) && suitedPungs.some(p => p.tile === s * 9 + 8)) oldYoungPung++;
-    if (chows.some(c => c.tile === s * 9) && chows.some(c => c.tile === s * 9 + 6)) oldYoungChow++;
+    const low = chows.filter(c => c.tile === s * 9).length, high = chows.filter(c => c.tile === s * 9 + 6).length;
+    if (low && high) { oldYoungChow++; oldYoungChowPairs += low * high; }
   }
   if (oldYoungPung === 1) it.add('老少碰', 3); else if (oldYoungPung >= 2) it.add('雙老少碰', 10);
-  if (oldYoungChow === 1) it.add('老少上', 3); else if (oldYoungChow >= 2) it.add('雙老少上', 10);
+  if (oldYoungChow === 1) it.add('老少上', 3, oldYoungChowPairs); else if (oldYoungChow >= 2) it.add('雙老少上', 10);
 
   // 四歸: all four copies of a tile, not as a kong, spread over two or more groups
   for (let t = 0; t < TILE_COUNT; t++) {
