@@ -12,7 +12,7 @@ const codeToTile = (c: string): Tile => CODES.indexOf(c);
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['melds', 'concealed', 'flowers', 'notes'],
+  required: ['melds', 'concealed', 'winning', 'flowers', 'notes'],
   properties: {
     melds: {
       type: 'array',
@@ -28,6 +28,11 @@ const SCHEMA = {
       },
     },
     concealed: { type: 'array', description: 'Tiles standing in the hand.', items: { type: 'string', enum: CODES } },
+    winning: {
+      type: 'string',
+      description: 'The winning tile (胡牌): the 暗-row tile set apart, turned or pushed out from the rest. Also listed in concealed. Empty if unclear.',
+      enum: [...CODES, ''],
+    },
     flowers: {
       type: 'array',
       description: 'Flower tiles: 1–4 with a red number, 5–8 with a blue number (blue 1 = 5 ... blue 4 = 8).',
@@ -40,14 +45,19 @@ const SCHEMA = {
 const PROMPT = `This photo shows one player's Taiwanese mahjong hand (16-tile game; a winning hand has 17 tiles, kongs counted as 3, flowers not counted).
 List every tile you can see.
 - Codes: 1m–9m = 萬 (characters), 1p–9p = 筒 (dots/circles), 1s–9s = 索 (bamboo; 1s is usually a bird), E S W N = 東南西北, C = 中 (red), F = 發 (green), P = 白 (blank or framed white).
-- Melds: groups set apart or laid flat on the table. chow = three in sequence, pung = three identical, minkong = four identical face-up, ankong = four identical with face-down tiles.
-- Concealed: tiles standing in the hand, in order from left to right.
+- Two rows: if the tiles are laid out in two rows, one row is the 明 sets (melds) and the other is the 暗 hand (concealed). Work out which is which; it can be either the front or the back row. The row with the winning tile (胡牌) is always the 暗 row. Clues for the 明 row: tiles split into separate groups of 3 (or 4 for a kong) with gaps, a tile turned sideways, every group a valid chow/pung/kong, tiles lying flat. Clues for the 暗 row: one continuous line, tiles standing, and its count is 2 more than a multiple of 3 (2, 5, 8, 11, 14 or 17).
+- One row: treat it all as concealed, unless some groups are clearly set apart from the rest.
+- Melds: chow = three in sequence, pung = three identical, minkong = four identical face-up, ankong = four identical with face-down tiles. List each set separately, in order from left to right.
+- Concealed: the 暗 hand tiles, in order from left to right, including the winning tile.
+- Winning: the winning tile (胡牌), usually set apart, turned, or pushed out from the 暗 row. Leave it empty if you cannot tell.
 - Flowers: give the flower number; red-numbered 1–4 are 1–4, blue-numbered 1–4 are 5–8.
 Do not guess tiles you cannot see; mention doubts in notes.`;
 
 export interface Recognized {
   melds: Meld[];
   concealed: Tile[];
+  /** The winning tile, if the photo shows which one it is. */
+  winning: Tile | null;
   flowers: number[];
   notes: string;
 }
@@ -65,7 +75,7 @@ export async function imageToBase64(file: File): Promise<string> {
 
 /** Turn the model's answer into engine input, dropping anything malformed. */
 export function toRecognized(raw: unknown): Recognized {
-  const r = raw as { melds?: { kind: Meld['kind']; tiles: string[] }[]; concealed?: string[]; flowers?: number[]; notes?: string };
+  const r = raw as { melds?: { kind: Meld['kind']; tiles: string[] }[]; concealed?: string[]; winning?: string; flowers?: number[]; notes?: string };
   const melds: Meld[] = [];
   for (const m of r.melds ?? []) {
     const tiles = m.tiles.map(codeToTile).filter(t => t >= 0).sort((a, b) => a - b);
@@ -75,6 +85,7 @@ export function toRecognized(raw: unknown): Recognized {
   return {
     melds,
     concealed: (r.concealed ?? []).map(codeToTile).filter(t => t >= 0),
+    winning: r.winning && codeToTile(r.winning) >= 0 ? codeToTile(r.winning) : null,
     flowers: [...new Set((r.flowers ?? []).filter(f => f >= 1 && f <= 8))].sort(),
     notes: r.notes ?? '',
   };

@@ -5,7 +5,7 @@ Source: 台灣麻將計算表 2022 (house rules). Counted in fan (番).
 ## Confirmed (2026-12-26)
 
 - 小雞胡 = 10 fan, 大雞胡 = 15 fan (no flowers): the hand scores nothing else from combinations.
-- 大平胡: all sequences, no honours, no flowers, not a single-tile wait (一飛), not self-drawn. 小平胡: all sequences, breaks exactly one of those four.
+- 大平胡: all sequences, no honours, no flowers, not self-drawn. The sheet's 一飛 condition is ignored (2026-12-27): any wait counts, and 獨獨 still adds on top. 小平胡: all sequences, breaks exactly one of those three.
 - Red flower = red number on the tile, blue flower = blue number.
 - 一台花 = flowers 1–4 of one colour; 一台草 = flowers 1–4 in mixed colours.
 - A winning hand is 17 tiles, flowers not counted.
@@ -61,7 +61,7 @@ Waits and ways of winning
 ## How the engine reads unclear items (my assumptions — check)
 
 - A pung completed by a discarded winning tile counts as 明 (not 暗間). A chow is 明 only if it was declared (上).
-- 獨獨 = only one tile could have won. 一飛 (大平胡) means the same.
+- 獨獨 = only one tile could have won.
 - 八飛嚦咕: before winning the hand was eight pairs, and the winning tile turned one pair into the triplet.
 - 三不搭: the three suits use 147, 258 and 369, one pattern each. 不搭三相逢: all three suits use the same numbers.
 - 十三么: the 13 terminals/honours + a pair of one of them + one more concealed set.

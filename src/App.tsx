@@ -97,6 +97,12 @@ export default function App() {
     setSeen({}); setSituation({}); setSelfDrawn(false); setVision({ busy: false, message: '' });
   }
 
+  function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (f) void recognize(f);
+  }
+
   async function recognize(photo: File) {
     setPhoto(photo);
     if (!apiKey) { setEditKey(true); setVision({ busy: false, error: true, message: 'Enter your Anthropic API key below, then tap Read again.' }); return; }
@@ -105,7 +111,10 @@ export default function App() {
       const { imageToBase64, recognizeHand } = await import('./vision/recognize');
       const r = await recognizeHand(apiKey, await imageToBase64(photo));
       const meldTiles = r.melds.flatMap(m => groupTiles({ kind: m.kind === 'chow' ? 'chow' : m.kind === 'pung' ? 'pung' : 'kong', tile: m.tile, declared: true, concealedKong: false, hasWin: false, exposed: true }));
-      setTiles([...meldTiles, ...r.concealed]); setWinIdx(null);
+      setTiles([...meldTiles, ...r.concealed]);
+      // The winning tile the photo shows (its last copy in the 暗 row); otherwise the last tile.
+      const w = r.winning === null ? -1 : r.concealed.lastIndexOf(r.winning);
+      setWinIdx(w >= 0 ? meldTiles.length + w : null);
       setOpen(r.melds.filter(m => m.kind !== 'ankong').map(m => ({ kind: m.kind === 'minkong' ? 'kong' : m.kind as 'chow' | 'pung', tile: m.tile })));
       setFlowers(r.flowers); setSeen({});
       setVision({ busy: false, message: '' });
@@ -195,11 +204,17 @@ export default function App() {
       <details className="photo">
         <summary>From a photo</summary>
         <div className="row">
+          {/* Android's photo picker has no camera option, so taking a photo gets its own button. */}
           <label className="primary file-pick">
-            {vision.busy ? 'Reading…' : '📷 Choose or take a photo'}
-            <input type="file" accept="image/*" disabled={vision.busy}
-              onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void recognize(f); }} />
+            {vision.busy ? 'Reading…' : '📷 Take photo'}
+            <input type="file" accept="image/*" capture="environment" disabled={vision.busy} onChange={pickPhoto} />
           </label>
+          {!vision.busy && (
+            <label className="primary file-pick">
+              🖼️ Upload photo
+              <input type="file" accept="image/*" onChange={pickPhoto} />
+            </label>
+          )}
           {photo && !vision.busy && apiKey && <button type="button" onClick={() => void recognize(photo)}>Read again</button>}
         </div>
         {apiKey && !editKey ? (

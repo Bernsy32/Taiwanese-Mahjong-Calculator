@@ -239,9 +239,10 @@ function setItems(h: HandInput, sets: Group[], pair: Group, all: Tile[], waits: 
 
   // 平胡
   if (chows.length === 5) {
-    const ok = [!hasHonour, h.flowers.length === 0, waits.length > 1, !h.selfDrawn].filter(Boolean).length;
-    if (ok === 4) it.add('大平胡', 15);
-    else if (ok === 3) it.add('小平胡', 5);
+    // House rule (confirmed 2026-12-27): the sheet's 一飛 condition is ignored; the wait shape does not matter.
+    const ok = [!hasHonour, h.flowers.length === 0, !h.selfDrawn].filter(Boolean).length;
+    if (ok === 3) it.add('大平胡', 15);
+    else if (ok === 2) it.add('小平胡', 5);
   }
 
   // 等牌形式

@@ -53,4 +53,10 @@ describe('scoreTiles', () => {
     expect(item('老少上')?.count).toBe(2);
     expect(item('二般高')?.count).toBe(1);
   });
+
+  it('大平胡 ignores the wait shape; 獨獨 still adds', () => {
+    const r = scoreTiles(base('123s 456s 678m 234p 789s 66p', '6p', { open: [{ kind: 'chow', tile: t('1s') }, { kind: 'chow', tile: t('4s') }] }));
+    expect(r.items.map(x => x.name).sort()).toEqual(['大平胡', '明龍', '獨獨'].sort());
+    expect(r.total).toBe(27);
+  });
 });
