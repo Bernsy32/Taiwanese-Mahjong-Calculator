@@ -11,7 +11,7 @@ const tap = (name: string, n = 1) => { for (let i = 0; i < n; i++) fireEvent.cli
 it('one screen: enter tiles, last tile wins, result updates live, toggle 明', () => {
   render(<App />);
   tap('中', 3); tap('發', 3); tap('白', 3);
-  ['一萬', '二萬', '三萬', '四萬', '五萬', '六萬'].forEach(n => tap(n));
+  ['一萬', '二萬', '三萬', '四萬', '伍萬', '六萬'].forEach(n => tap(n));
   tap('九萬');
   expect(document.querySelector('tfoot')).toBeNull();   // 16 tiles: no result yet
   tap('八萬');                                           // a mistake…
@@ -24,17 +24,19 @@ it('one screen: enter tiles, last tile wins, result updates live, toggle 明', (
   expect(document.querySelector('tbody')!.textContent).not.toContain('門清');
 });
 
-it('hand keeps entry order; tapping picks the winning tile without removing it; × removes', () => {
+it('hand: suits in entry order, 1–9 within a suit; tapping picks the winning tile without removing it; × removes', () => {
   render(<App />);
-  tap('五萬'); tap('東'); tap('一筒');
+  tap('伍萬'); tap('東'); tap('一筒'); tap('二萬');
   const hand = () => Array.from(document.querySelectorAll('.hand .tile')) as HTMLElement[];
-  expect(hand().map(b => b.getAttribute('aria-label'))).toEqual(['五萬', '東', '一筒']);
-  expect(hand()[2].className).toContain('win');           // last entered wins by default
+  expect(hand().map(b => b.getAttribute('aria-label'))).toEqual(['二萬', '伍萬', '東', '一筒']);
+  expect(hand()[0].className).toContain('win');           // last entered (二萬) wins by default
+  fireEvent.click(screen.getByLabelText('Remove 二萬'));
+  expect(hand()[2].className).toContain('win');           // then the new last tile, 一筒
   fireEvent.click(hand()[0]);
   expect(hand().length).toBe(3);
   expect(hand()[0].className).toContain('win');
   fireEvent.click(screen.getByLabelText('Remove 東'));
-  expect(hand().map(b => b.getAttribute('aria-label'))).toEqual(['五萬', '一筒']);
+  expect(hand().map(b => b.getAttribute('aria-label'))).toEqual(['伍萬', '一筒']);
   expect(hand()[0].className).toContain('win');
 });
 
@@ -42,5 +44,39 @@ it('筒 and 索 are drawn, 萬 stays text', () => {
   render(<App />);
   expect(within(palette()).getByLabelText('一筒').querySelector('svg')).toBeTruthy();
   expect(within(palette()).getByLabelText('九索').querySelector('svg')).toBeTruthy();
-  expect(within(palette()).getByLabelText('五萬').textContent).toBe('五萬');
+  expect(within(palette()).getByLabelText('伍萬').textContent).toBe('伍萬');
+});
+
+it('each fan item has a ? that shows its explanation', () => {
+  render(<App />);
+  tap('一萬', 3); tap('二萬', 3); tap('三萬', 3);
+  ['四萬', '伍萬', '六萬', '七萬', '八萬'].forEach(n => tap(n)); tap('九萬', 3);
+  const btn = screen.getByLabelText('What is 清一色?');
+  expect(document.body.textContent).not.toContain('全手只有一門花色');
+  fireEvent.click(btn);
+  expect(document.body.textContent).toContain('全手只有一門花色');
+  fireEvent.click(btn);
+  expect(document.body.textContent).not.toContain('全手只有一門花色');
+});
+
+it('honours keep entry order', () => {
+  render(<App />);
+  tap('中'); tap('東'); tap('三萬'); tap('北'); tap('一萬');
+  const hand = Array.from(document.querySelectorAll('.hand .tile')).map(b => b.getAttribute('aria-label'));
+  expect(hand).toEqual(['中', '東', '北', '一萬', '三萬']);
+});
+
+it('a 明 mark that no longer fits after editing tiles does not block the other toggles', () => {
+  render(<App />);
+  tap('中', 3); tap('發', 3); tap('白', 3);
+  ['一萬', '二萬', '三萬', '四萬', '伍萬', '六萬'].forEach(n => tap(n));
+  tap('九萬', 2);
+  const zhong = Array.from(document.querySelectorAll('.group')).find(g => g.textContent!.startsWith('中中中'))!;
+  fireEvent.click(within(zhong as HTMLElement).getByText('暗'));   // mark the 中 pung 明
+  expect(screen.getAllByText('明').length).toBe(1);
+  for (let i = 0; i < 3; i++) fireEvent.click(screen.getAllByLabelText('Remove 中')[0]);
+  tap('東', 3);                                           // 中中中 replaced by 東東東
+  expect(screen.queryAllByText('明').length).toBe(0);     // the 中 mark is gone with the tiles
+  fireEvent.click(screen.getAllByText('暗')[0]);          // marking another set still works
+  expect(screen.getAllByText('明').length).toBe(1);
 });

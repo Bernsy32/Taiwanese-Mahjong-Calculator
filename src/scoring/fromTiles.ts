@@ -24,11 +24,22 @@ function combinations<T>(xs: T[], k: number): T[][] {
  * Score a hand from its tiles alone. The engine finds the sets itself; the number of tiles
  * above 17 says how many kongs there are. `open` marks which sets were 明.
  */
-export function scoreTiles(inp: TilesInput): ScoreResult {
+export type TilesResult = ScoreResult & {
+  /** The 明 marks that were applied. Marks that no longer fit the tiles are dropped. */
+  openUsed: OpenGroup[];
+};
+
+export function scoreTiles(inp: TilesInput): TilesResult {
+  const r = scoreTilesInner(inp);
+  return { ...r.result, openUsed: r.openUsed };
+}
+
+function scoreTilesInner(inp: TilesInput): { result: ScoreResult; openUsed: OpenGroup[] } {
   const { tiles, open, ...rest } = inp;
   const counts = toCounts(tiles);
   const kongCount = tiles.length - 17;
-  const fail = (error: string): ScoreResult => ({ ok: false, error, items: [], total: 0, waits: [], groups: [] });
+  const failR = (error: string): ScoreResult => ({ ok: false, error, items: [], total: 0, waits: [], groups: [] });
+  const fail = (error: string) => ({ result: failR(error), openUsed: [] as OpenGroup[] });
   if (tiles.length < 17) return fail(`Enter at least 17 tiles (now ${tiles.length}).`);
   if (counts.some(n => n > 4)) return fail('More than four copies of one tile.');
   const quads = counts.flatMap((n, t) => (n === 4 ? [t] : []));
@@ -37,18 +48,18 @@ export function scoreTiles(inp: TilesInput): ScoreResult {
   }
   if (!tiles.includes(inp.winTile)) return fail('Pick the winning tile.');
 
-  const attempt = (useOpen: boolean): ScoreResult | null => {
+  const attempt = (marks: OpenGroup[]): ScoreResult | null => {
     let best: ScoreResult | null = null;
     let firstFail: ScoreResult | null = null;
     for (const kongs of combinations(quads, kongCount)) {
       const melds: Meld[] = kongs.map(t => ({
-        kind: useOpen && open.some(g => g.kind === 'kong' && g.tile === t) ? 'minkong' : 'ankong', tile: t,
+        kind: marks.some(g => g.kind === 'kong' && g.tile === t) ? 'minkong' : 'ankong', tile: t,
       }));
       const c = counts.slice();
       for (const t of kongs) c[t] -= 4;
       let possible = true;
-      if (useOpen) {
-        for (const g of open.filter(g => g.kind !== 'kong')) {
+      {
+        for (const g of marks.filter(g => g.kind !== 'kong')) {
           const need = openTiles(g);
           if (need.some(t => c[t] <= 0) || need.some(t => c[t] < need.filter(x => x === t).length)) { possible = false; break; }
           for (const t of need) c[t]--;
@@ -64,8 +75,12 @@ export function scoreTiles(inp: TilesInput): ScoreResult {
     return best ?? firstFail;
   };
 
-  const withOpen = attempt(true);
-  if (withOpen?.ok || open.length === 0) return withOpen ?? fail('Not a winning hand.');
-  // The 明 marks no longer fit how the hand groups; score it as all concealed instead.
-  return attempt(false) ?? fail('Not a winning hand.');
+  // Keep each 明 mark that still fits the tiles (with the marks kept before it); drop the rest,
+  // so one stale mark from before an edit never blocks the others.
+  const kept: OpenGroup[] = [];
+  for (const g of open) {
+    if (kept.some(k => k.kind === g.kind && k.tile === g.tile) && g.kind === 'kong') continue;
+    if (g.kind === 'kong' ? kongCount > 0 && quads.includes(g.tile) : attempt([...kept, g])?.ok) kept.push(g);
+  }
+  return { result: attempt(kept) ?? failR('Not a winning hand.'), openUsed: kept };
 }

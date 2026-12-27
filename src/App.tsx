@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { Situation } from './scoring/score';
 import type { Group } from './scoring/decompose';
 import { groupTiles } from './scoring/decompose';
 import { type OpenGroup, scoreTiles } from './scoring/fromTiles';
-import { winnerTotal } from './scoring/payment';
+import { fanHelp } from './scoring/fanHelp';
+import { type Dealer, dealerFan, settle } from './scoring/payment';
 import { loadApiKey, saveApiKey } from './vision/apiKey';
 import { TileFace } from './TileFace';
 import { type Tile, FLOWER_CHARS, FLOWER_ICONS, WIND_NAMES, flowerName, flowerNumber, isHonour, suitOf, tileName } from './scoring/tiles';
@@ -32,7 +33,7 @@ function TileButton({ t, onClick, extra = '', disabled }: { t: Tile; onClick?: (
   const drawn = !isHonour(t) && suitOf(t) > 0;
   return (
     <button type="button" className={`tile ${suitClass(t)} ${drawn ? 'drawn' : ''} ${extra}`} onClick={onClick} disabled={disabled}
-      aria-label={tileName(t)} title={tileName(t)}>
+      aria-label={tileName(t)}>
       {drawn ? <TileFace t={t} /> : tileName(t)}
     </button>
   );
@@ -44,10 +45,21 @@ export default function App() {
   /** Position of the winning tile in `tiles` (entry order); null = the last tile entered. */
   const [winIdx, setWinIdx] = useState<number | null>(null);
   const [open, setOpen] = useState<OpenGroup[]>([]);
+  const [helpFor, setHelpFor] = useState<string | null>(null);
+  // Tapping anywhere outside an open explanation bubble closes it.
+  useEffect(() => {
+    if (!helpFor) return;
+    const close = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.help-wrap')) setHelpFor(null); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [helpFor]);
   const [flowers, setFlowers] = useState<number[]>([]);
   const [seatWind, setSeatWind] = useState(0);
   const [roundWind, setRoundWind] = useState(0);
   const [selfDrawn, setSelfDrawn] = useState(false);
+  const [dealer, setDealer] = useState<Dealer>('other');
+  const [streak, setStreak] = useState(0);
+  const [editKey, setEditKey] = useState(false);
   const [situation, setSituation] = useState<Situation>({});
   const [seen, setSeen] = useState<Record<number, number>>({});
   const [base, setBase] = useState(10);
@@ -76,8 +88,9 @@ export default function App() {
     setSeen({}); setSituation({}); setSelfDrawn(false); setVision({ busy: false, message: '' });
   }
 
-  async function recognize() {
-    if (!photo || !apiKey) return;
+  async function recognize(photo: File) {
+    setPhoto(photo);
+    if (!apiKey) { setEditKey(true); setVision({ busy: false, error: true, message: 'Enter your Anthropic API key below, then tap Read again.' }); return; }
     setVision({ busy: true, message: 'Reading tiles…' });
     try {
       const { imageToBase64, recognizeHand } = await import('./vision/recognize');
@@ -97,6 +110,11 @@ export default function App() {
     if (tiles.length < 17 || winTile === null) return null;
     return scoreTiles({ tiles, winTile, open, selfDrawn, seatWind, roundWind, flowers, seen, situation });
   }, [tiles, winTile, open, selfDrawn, seatWind, roundWind, flowers, seen, situation]);
+  // Forget 明 marks that no longer fit after the tiles were edited.
+  const openUsed = result?.ok ? result.openUsed : undefined;
+  useEffect(() => {
+    if (openUsed && openUsed.length !== open.length) setOpen(openUsed);
+  }, [openUsed, open.length]);
 
   function toggleGroup(g: Group) {
     const kind = g.kind as OpenGroup['kind'];
@@ -109,6 +127,14 @@ export default function App() {
 
   const kongs = Math.max(0, tiles.length - 17);
 
+  // Suits stay in the order they were first entered; within a suit, tiles run 1–9. Honours keep their entry order.
+  const suitKey = (t: number) => (t < 27 ? Math.floor(t / 9) : 3);
+  const suitRank = new Map<number, number>();
+  tiles.forEach(t => { if (!suitRank.has(suitKey(t))) suitRank.set(suitKey(t), suitRank.size); });
+  const handOrder = tiles.map((_, i) => i)
+    .sort((x, y) => suitRank.get(suitKey(tiles[x]))! - suitRank.get(suitKey(tiles[y]))!
+      || (suitKey(tiles[x]) < 3 ? tiles[x] - tiles[y] : 0) || x - y);
+
   return (
     <main>
       <h1>Taiwanese Mahjong Calculator</h1>
@@ -120,20 +146,37 @@ export default function App() {
           <label>Seat (位) <select value={seatWind} onChange={e => setSeatWind(Number(e.target.value))}>
             {WIND_NAMES.map((w, i) => <option key={w} value={i}>{w}</option>)}</select></label>
           <label><input type="checkbox" checked={selfDrawn} onChange={e => setSelfDrawn(e.target.checked)} /> 自摸</label>
+          <button type="button" className={`toggle ${dealer === 'me' ? 'on' : ''}`} aria-pressed={dealer === 'me'}
+            onClick={() => setDealer(d => (d === 'me' ? 'other' : 'me'))}>莊</button>
+          {dealer !== 'me' && !selfDrawn && (
+            <label><input type="checkbox" checked={dealer === 'discarder'} onChange={e => setDealer(e.target.checked ? 'discarder' : 'other')} /> 出沖者是莊</label>
+          )}
+          <label>拉莊 <select value={streak} onChange={e => setStreak(Number(e.target.value))}>
+            {Array.from({ length: 11 }, (_, n) => <option key={n} value={n}>{n === 0 ? '—' : `連${n}`}</option>)}</select></label>
         </div>
       </section>
 
       <details className="photo">
         <summary>From a photo</summary>
         <div className="row">
-          <input type="file" accept="image/*" capture="environment" onChange={e => setPhoto(e.target.files?.[0] ?? null)} />
-          <button type="button" disabled={!photo || !apiKey || vision.busy} onClick={recognize}>{vision.busy ? 'Reading…' : 'Recognize tiles'}</button>
+          <label className="primary file-pick">
+            {vision.busy ? 'Reading…' : '📷 Choose or take a photo'}
+            <input type="file" accept="image/*" disabled={vision.busy}
+              onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void recognize(f); }} />
+          </label>
+          {photo && !vision.busy && apiKey && <button type="button" onClick={() => void recognize(photo)}>Read again</button>}
         </div>
-        <div className="row">
-          <label>Anthropic API key <input type="password" value={apiKey} placeholder="sk-ant-…" autoComplete="off"
-            onChange={e => { setApiKey(e.target.value.trim()); saveApiKey(e.target.value.trim()); }} /></label>
-          <span className="muted">Kept in this browser only.</span>
-        </div>
+        {apiKey && !editKey ? (
+          <div className="row"><span className="muted">API key saved in this browser.</span>
+            <button type="button" className="link" onClick={() => setEditKey(true)}>Change key</button></div>
+        ) : (
+          <div className="row">
+            <label>Anthropic API key <input type="password" value={apiKey} placeholder="sk-ant-…" autoComplete="off"
+              onChange={e => { setApiKey(e.target.value.trim()); saveApiKey(e.target.value.trim()); }}
+              onBlur={() => apiKey && setEditKey(false)} /></label>
+            <span className="muted">Kept in this browser only.</span>
+          </div>
+        )}
       </details>
       {vision.message && <p className={vision.error ? 'error' : ''}>{vision.message}</p>}
 
@@ -147,7 +190,7 @@ export default function App() {
           {[1, 2, 3, 4, 5, 6, 7, 8].map(f => (
             <button type="button" key={f} className={`tile flower ${f <= 4 ? 'red' : 'blue'} ${flowers.includes(f) ? 'on' : ''}`}
               onClick={() => setFlowers(fs => (fs.includes(f) ? fs.filter(x => x !== f) : [...fs, f].sort()))}
-              aria-label={flowerName(f)} title={flowerName(f)}>
+              aria-label={flowerName(f)}>
               <span className="fnum">{flowerNumber(f)}</span>
               <span className="ficon">{FLOWER_ICONS[f - 1]}</span>
               <span className="fname">{FLOWER_CHARS[f - 1]}</span>
@@ -165,7 +208,7 @@ export default function App() {
         </h2>
 
         <div className="tiles hand">
-          {tiles.map((t, i) => (
+          {handOrder.map(i => [tiles[i], i] as const).map(([t, i]) => (
             <span key={i} className="hand-tile">
               <TileButton t={t} extra={i === winIndex ? 'win' : ''} onClick={() => setWinIdx(i)} />
               <button type="button" className="x" aria-label={`Remove ${tileName(t)}`} onClick={() => removeAt(i)}>×</button>
@@ -212,9 +255,26 @@ export default function App() {
                 )}
                 <table>
                   <tbody>
-                    {result.items.map(i => (
-                      <tr key={i.name}><td>{i.name}{i.count > 1 ? ` ×${i.count}` : ''}</td><td className="num">{i.fan * i.count}</td></tr>
-                    ))}
+                    {result.items.map(i => {
+                      const help = fanHelp(i.name);
+                      return (
+                        <Fragment key={i.name}>
+                          <tr>
+                            <td>
+                              {i.name}{i.count > 1 ? ` ×${i.count}` : ''}
+                              {help && (
+                                <span className="help-wrap">
+                                  <button type="button" className="help" aria-label={`What is ${i.name}?`} aria-expanded={helpFor === i.name}
+                                    onClick={() => setHelpFor(h => (h === i.name ? null : i.name))}>?</button>
+                                  {helpFor === i.name && <span className="help-bubble" role="tooltip">{help}</span>}
+                                </span>
+                              )}
+                            </td>
+                            <td className="num">{i.fan * i.count}</td>
+                          </tr>
+                        </Fragment>
+                      );
+                    })}
                   </tbody>
                   <tfoot><tr><td>Total</td><td className="num">{result.total}</td></tr></tfoot>
                 </table>
@@ -222,7 +282,20 @@ export default function App() {
                   <label>Base (底) <input type="number" min={0} value={base} onChange={e => setBase(Number(e.target.value))} /></label>
                   <label>Per fan (番) <input type="number" min={0} value={perFan} onChange={e => setPerFan(Number(e.target.value))} /></label>
                 </div>
-                <p>Winner receives: <strong>{winnerTotal({ base, perFan }, result.total, selfDrawn)}</strong></p>
+                {(() => {
+                  const pay = settle({ base, perFan }, result.total, selfDrawn, dealer, streak);
+                  const involved = dealer === 'me' || selfDrawn || dealer === 'discarder';
+                  const label = { discarder: 'Discarder pays', dealer: 'Dealer (莊) pays', each: 'Each player pays' };
+                  return (
+                    <>
+                      {involved && <p className="muted">{streak ? `拉莊 連${streak}` : '莊'}: +{dealerFan(streak)} 番 on payments with the dealer</p>}
+                      {pay.payers.map(p => (
+                        <p key={p.who}>{p.who === 'each' && pay.payers.length > 1 ? 'Other two pay' : label[p.who]}: <strong>{p.amount}</strong>{p.count > 1 ? ` × ${p.count}` : ''}</p>
+                      ))}
+                      <p>Winner receives: <strong>{pay.total}</strong></p>
+                    </>
+                  );
+                })()}
               </>
             )}
           </section>

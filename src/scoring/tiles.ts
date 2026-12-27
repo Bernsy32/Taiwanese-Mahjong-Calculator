@@ -30,6 +30,8 @@ export const isRedFlower = (f: Flower) => f <= 4;
 
 export function tileName(t: Tile): string {
   if (isHonour(t)) return HONOUR_NAMES[t - 27];
+  // 萬 tiles are printed with 伍 for five.
+  if (suitOf(t) === 0 && numOf(t) === 5) return '伍萬';
   return CHINESE_NUMS[numOf(t) - 1] + SUIT_NAMES[suitOf(t)];
 }
 

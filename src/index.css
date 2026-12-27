@@ -63,3 +63,29 @@ details.photo .row { margin-top: 0.5rem; }
   border: 1px solid #b3261e; background: #fff; color: #b3261e; font-size: 14px; line-height: 17px; cursor: pointer;
 }
 .tiles.hand { gap: 9px 6px; padding-top: 6px; }
+
+/* Fan explanations: a small circled ? after each item; tap for a bubble. */
+.help-wrap { position: relative; display: inline-flex; align-items: center; vertical-align: middle; margin-left: .35rem; top: -1px; }
+button.help {
+  width: .95rem; height: .95rem; min-width: 0; padding: 0; margin: 0;
+  border-radius: 50%; border: 1px solid #a0a8b1; background: #fff; color: #6b7280;
+  font: 700 .62rem/1 system-ui, sans-serif; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+button.help[aria-expanded="true"] { background: #4b5563; color: #fff; border-color: #4b5563; }
+.help-bubble {
+  position: absolute; z-index: 10; top: calc(100% + 8px); left: -.6rem;
+  width: max-content; max-width: min(16rem, 75vw);
+  padding: .5rem .65rem; border-radius: .5rem;
+  background: #374151; color: #fff; font-size: .8rem; font-weight: 400; line-height: 1.35; white-space: normal;
+  box-shadow: 0 4px 12px rgba(0,0,0,.18);
+}
+.help-bubble::before {
+  content: ""; position: absolute; top: -6px; left: .85rem;
+  border: 6px solid transparent; border-top: 0; border-bottom-color: #374151;
+}
+
+.toggle.on { background: #b3261e; color: #fff; border-color: #b3261e; }
+label.file-pick { display: inline-block; position: relative; overflow: hidden; }
+label.file-pick input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+button.link { background: none; border: none; padding: 0; color: #1d4ed8; text-decoration: underline; cursor: pointer; }
