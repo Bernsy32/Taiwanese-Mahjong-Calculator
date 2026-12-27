@@ -5,7 +5,7 @@ import { groupTiles } from './scoring/decompose';
 import { type OpenGroup, scoreTiles } from './scoring/fromTiles';
 import { fanHelp } from './scoring/fanHelp';
 import { type Dealer, dealerFan, settle } from './scoring/payment';
-import { loadApiKey, saveApiKey } from './vision/apiKey';
+import { loadApiKey, saveApiKey, setupLink, takeKeyFromLink } from './vision/apiKey';
 import { TileFace } from './TileFace';
 import { type Tile, FLOWER_CHARS, FLOWER_ICONS, WIND_NAMES, flowerName, flowerNumber, isHonour, suitOf, tileName } from './scoring/tiles';
 
@@ -64,7 +64,15 @@ export default function App() {
   const [seen, setSeen] = useState<Record<number, number>>({});
   const [base, setBase] = useState(10);
   const [perFan, setPerFan] = useState(1);
-  const [apiKey, setApiKey] = useState(loadApiKey);
+  const [keyFromLink] = useState(takeKeyFromLink);
+  const [apiKey, setApiKey] = useState(() => keyFromLink || loadApiKey());
+  const [share, setShare] = useState<{ link: string; qr: string } | null>(null);
+  async function showSetupLink() {
+    if (share) { setShare(null); return; }
+    const link = setupLink(apiKey);
+    const QR = await import('qrcode');
+    setShare({ link, qr: await QR.toDataURL(link, { margin: 1, width: 220 }) });
+  }
   const [photo, setPhoto] = useState<File | null>(null);
   const [vision, setVision] = useState<{ busy: boolean; message: string; error?: boolean }>({ busy: false, message: '' });
 
@@ -167,8 +175,18 @@ export default function App() {
           {photo && !vision.busy && apiKey && <button type="button" onClick={() => void recognize(photo)}>Read again</button>}
         </div>
         {apiKey && !editKey ? (
-          <div className="row"><span className="muted">API key saved in this browser.</span>
-            <button type="button" className="link" onClick={() => setEditKey(true)}>Change key</button></div>
+          <>
+            <div className="row"><span className="muted">{keyFromLink ? 'API key saved on this phone from the setup link.' : 'API key saved in this browser.'}</span>
+              <button type="button" className="link" onClick={() => setEditKey(true)}>Change key</button>
+              <button type="button" className="link" onClick={() => void showSetupLink()}>{share ? 'Hide setup link' : 'Set up another phone'}</button></div>
+            {share && (
+              <div className="setup-link">
+                <img src={share.qr} alt="QR code setup link" width={220} height={220} />
+                <p className="muted">Scan with the other phone’s camera, or send it this link. Anyone with the link can use your key, so only share it with your own phones.</p>
+                <button type="button" onClick={() => void navigator.clipboard?.writeText(share.link)}>Copy link</button>
+              </div>
+            )}
+          </>
         ) : (
           <div className="row">
             <label>Anthropic API key <input type="password" value={apiKey} placeholder="sk-ant-…" autoComplete="off"

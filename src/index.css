@@ -89,3 +89,5 @@ button.help[aria-expanded="true"] { background: #4b5563; color: #fff; border-col
 label.file-pick { display: inline-block; position: relative; overflow: hidden; }
 label.file-pick input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 button.link { background: none; border: none; padding: 0; color: #1d4ed8; text-decoration: underline; cursor: pointer; }
+.setup-link { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; margin-top: .4rem; }
+.setup-link img { border: 1px solid #ddd; border-radius: 6px; background: #fff; }
