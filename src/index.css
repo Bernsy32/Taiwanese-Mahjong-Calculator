@@ -87,8 +87,6 @@ button.help[aria-expanded="true"] { background: #4b5563; color: #fff; border-col
 }
 
 .toggle.on { background: #b3261e; color: #fff; border-color: #b3261e; }
-label.file-pick { display: inline-block; position: relative; overflow: hidden; }
-label.file-pick input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 button.link { background: none; border: none; padding: 0; color: #1d4ed8; text-decoration: underline; cursor: pointer; }
 .setup-link { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; margin-top: .4rem; }
 .setup-link img { border: 1px solid #ddd; border-radius: 6px; background: #fff; }
@@ -107,3 +105,17 @@ html, body, button, input, select, label { touch-action: manipulation; }
 .fan-cat h3 { margin: .9rem 0 .25rem; font-size: .95rem; color: #555; }
 .fan-cat table { width: 100%; min-width: 0; margin: 0; }
 .fan-note { font-size: .78rem; color: #6b7280; margin-top: 1px; }
+
+/* 番數表 search */
+.fan-search { width: 100%; box-sizing: border-box; margin: .25rem 0 .5rem; padding: .5rem .7rem; font-size: 1rem; border: 1px solid #ccc; border-radius: 8px; }
+
+/* One photo button with a Take Photo / Photo Library menu */
+.photo-pick { position: relative; display: inline-block; }
+.photo-menu {
+  position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; min-width: 12rem;
+  display: flex; flex-direction: column; background: #fff; border-radius: 12px; overflow: hidden;
+  box-shadow: 0 6px 20px rgba(0,0,0,.2);
+}
+.photo-menu button { text-align: left; padding: .75rem 1rem; border: none; border-bottom: 1px solid #eee; background: #fff; font-size: 1rem; cursor: pointer; }
+.photo-menu button:last-child { border-bottom: none; }
+.photo-menu button:active { background: #f0f0f0; }

@@ -90,3 +90,24 @@ it('番數表 lists every fan item and closes', () => {
   fireEvent.click(within(sheet).getByLabelText('Close'));
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+it('番數表 search filters the list', () => {
+  render(<App />);
+  fireEvent.click(screen.getByText('番數表'));
+  const sheet = screen.getByRole('dialog');
+  fireEvent.change(within(sheet).getByLabelText('Search'), { target: { value: '姊妹' } });
+  expect(within(sheet).getByText('三大姊妹')).toBeTruthy();
+  expect(within(sheet).queryByText('間間胡')).toBeNull();
+  fireEvent.change(within(sheet).getByLabelText('Search'), { target: { value: 'zzz' } });
+  expect(within(sheet).getByText('找不到「zzz」')).toBeTruthy();
+});
+
+it('one photo button opens a Take Photo / Photo Library menu', () => {
+  render(<App />);
+  expect(screen.queryByRole('menu')).toBeNull();
+  fireEvent.click(screen.getByText('📷 Photo'));
+  const menu = screen.getByRole('menu');
+  expect(within(menu).getAllByRole('menuitem').map(b => b.textContent)).toEqual(['📷 Take Photo', '🖼️ Photo Library']);
+  expect(document.querySelector('input[type=file][capture]')).toBeTruthy();
+  expect(document.querySelector('input[type=file]:not([capture])')).toBeTruthy();
+});

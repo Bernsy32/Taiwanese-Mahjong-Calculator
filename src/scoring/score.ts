@@ -171,7 +171,8 @@ function handItems(h: HandInput, all: Tile[], waits: Tile[], special: boolean): 
 
   // 胡牌形式 (tile-level)
   if (h.selfDrawn) it.add('自摸', 1);
-  const open = h.melds.some(m => m.kind !== 'ankong');
+  // Kongs (明 or 暗) do not break 門清; only 上 and 碰 do (house rule, 2026-12-28).
+  const open = h.melds.some(m => m.kind === 'chow' || m.kind === 'pung');
   if (!special && !open) it.add(h.selfDrawn ? '門清一摸五' : '門清', h.selfDrawn ? 7 : 5);
   if (waits.length === 1) it.add('獨獨', 2);
 
@@ -290,7 +291,8 @@ function setItems(h: HandInput, sets: Group[], pair: Group, all: Tile[], waits: 
   // 暗間 (every kong counts)
   const hidden = pungs.filter(s => s.kind === 'kong' || !s.exposed).length;
   if (hidden >= 2) { const [n, f] = tiered(hidden - 1, [['兩暗間', 5], ['三暗間', 30], ['四暗間', 60], ['五暗間', 100]]); it.add(n, f); }
-  const open = h.melds.some(m => m.kind !== 'ankong');
+  // Kongs (明 or 暗) do not break 門清; only 上 and 碰 do (house rule, 2026-12-28).
+  const open = h.melds.some(m => m.kind === 'chow' || m.kind === 'pung');
   if (h.selfDrawn && !open && allPung) it.add('間間胡', 120);
 
   // 三元四喜

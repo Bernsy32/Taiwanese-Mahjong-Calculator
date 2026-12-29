@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { Situation } from './scoring/score';
 import type { Group } from './scoring/decompose';
 import { groupTiles } from './scoring/decompose';
@@ -47,6 +47,17 @@ export default function App() {
   const [open, setOpen] = useState<OpenGroup[]>([]);
   const [helpFor, setHelpFor] = useState<string | null>(null);
   const [showList, setShowList] = useState(false);
+  const [fanQuery, setFanQuery] = useState('');
+  const [photoMenu, setPhotoMenu] = useState(false);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const libraryInput = useRef<HTMLInputElement>(null);
+  // Tapping anywhere outside the photo menu closes it.
+  useEffect(() => {
+    if (!photoMenu) return;
+    const close = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.photo-pick')) setPhotoMenu(false); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [photoMenu]);
   // Tapping anywhere outside an open explanation bubble closes it.
   useEffect(() => {
     if (!helpFor) return;
@@ -119,7 +130,14 @@ export default function App() {
       setFlowers(r.flowers); setSeen({});
       setVision({ busy: false, message: '' });
     } catch (e) {
-      setVision({ busy: false, error: true, message: `Could not read the photo: ${e instanceof Error ? e.message : String(e)}` });
+      const status = (e as { status?: number }).status;
+      const text = e instanceof Error ? e.message : String(e);
+      const message = status === 401 || status === 403
+        ? 'This API key no longer works (it was deleted, expired or mistyped). Tap Change key and paste a current key.'
+        : /credit balance/i.test(text)
+          ? 'Your Anthropic account is out of API credit. Add credit or wait for next month’s Max plan credits.'
+          : `Could not read the photo: ${text}`;
+      setVision({ busy: false, error: true, message });
     }
   }
 
@@ -165,7 +183,15 @@ export default function App() {
               <h2>番數表</h2>
               <button type="button" className="close" aria-label="Close" onClick={() => setShowList(false)}>✕</button>
             </div>
-            {FAN_TABLE.map(c => (
+            <input type="search" className="fan-search" placeholder="Search..." aria-label="Search"
+              value={fanQuery} onChange={e => setFanQuery(e.target.value)} />
+            {(() => {
+              const q = fanQuery.trim();
+              const cats = FAN_TABLE
+                .map(c => ({ ...c, items: q ? c.items.filter(([n]) => n.includes(q) || (fanHelp(n) ?? '').includes(q) || c.cat.includes(q)) : c.items }))
+                .filter(c => c.items.length > 0);
+              if (cats.length === 0) return <p className="muted">找不到「{q}」</p>;
+              return cats.map(c => (
               <div key={c.cat} className="fan-cat">
                 <h3>{c.cat}</h3>
                 <table>
@@ -179,7 +205,8 @@ export default function App() {
                   </tbody>
                 </table>
               </div>
-            ))}
+              ));
+            })()}
           </div>
         </div>
       )}
@@ -204,17 +231,20 @@ export default function App() {
       <details className="photo">
         <summary>From a photo</summary>
         <div className="row">
-          {/* Android's photo picker has no camera option, so taking a photo gets its own button. */}
-          <label className="primary file-pick">
-            {vision.busy ? 'Reading…' : '📷 Take photo'}
-            <input type="file" accept="image/*" capture="environment" disabled={vision.busy} onChange={pickPhoto} />
-          </label>
-          {!vision.busy && (
-            <label className="primary file-pick">
-              🖼️ Upload photo
-              <input type="file" accept="image/*" onChange={pickPhoto} />
-            </label>
-          )}
+          {/* One button with our own menu, so phones whose picker has no camera option (Android) still get one. */}
+          <span className="photo-pick">
+            <button type="button" className="primary" disabled={vision.busy} aria-expanded={photoMenu} onClick={() => setPhotoMenu(m => !m)}>
+              {vision.busy ? 'Reading…' : '📷 Photo'}
+            </button>
+            {photoMenu && (
+              <span className="photo-menu" role="menu">
+                <button type="button" role="menuitem" onClick={() => { setPhotoMenu(false); cameraInput.current?.click(); }}>📷 Take Photo</button>
+                <button type="button" role="menuitem" onClick={() => { setPhotoMenu(false); libraryInput.current?.click(); }}>🖼️ Photo Library</button>
+              </span>
+            )}
+            <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={pickPhoto} />
+            <input ref={libraryInput} type="file" accept="image/*" hidden onChange={pickPhoto} />
+          </span>
           {photo && !vision.busy && apiKey && <button type="button" onClick={() => void recognize(photo)}>Read again</button>}
         </div>
         {apiKey && !editKey ? (

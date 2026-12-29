@@ -22,10 +22,10 @@ describe('scoreTiles', () => {
     expect(r.groups.find(g => g.kind === 'kong')?.concealedKong).toBe(true);
   });
 
-  it('marking the kong 明 makes it 明槓 and drops 門清', () => {
+  it('marking the kong 明 makes it 明槓; a kong alone keeps 門清', () => {
     const n = names(base('2222m 456m 234p 567s 678s 22z', '8s', { open: [{ kind: 'kong', tile: t('2m') }] }));
     expect(n).toContain('明槓');
-    expect(n).not.toContain('門清');
+    expect(n).toContain('門清');
   });
 
   it('with 17 tiles four of a kind is not a kong (四歸)', () => {

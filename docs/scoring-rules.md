@@ -9,6 +9,7 @@ Source: 台灣麻將計算表 2022 (house rules). Counted in fan (番).
 - Red flower = red number on the tile, blue flower = blue number.
 - 一台花 = flowers 1–4 of one colour; 一台草 = flowers 1–4 in mixed colours.
 - A winning hand is 17 tiles, flowers not counted.
+- 門清 / 門清一摸五: only 上 and 碰 break it; a kong (明 or 暗) does not (2026-12-28). Same for 間間胡.
 - 缺一門 also counts 門清 (the sheet's 不計門清 is a mistake).
 - 雞胡 applies only when nothing scores apart from flower items; any seat-wind (字類) fan disqualifies both. The only difference is flowers: 小雞胡 may hold flowers (flower fan still adds — assumed, unconfirmed); 大雞胡 has none.
 - Rule 9: when two items always come together, only the larger counts. Overlap list below — accepted 2026-12-26.
