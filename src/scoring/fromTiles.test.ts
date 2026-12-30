@@ -28,6 +28,12 @@ describe('scoreTiles', () => {
     expect(n).toContain('門清');
   });
 
+  it('對對胡 also counts 對碰 (house rule)', () => {
+    const n = names(base('111m 333p 555s 777m 999p 22s', '7m'));
+    expect(n).toContain('對對胡');
+    expect(n).toContain('對碰');
+  });
+
   it('with 17 tiles four of a kind is not a kong (四歸)', () => {
     const n = names(base('666m 678m 123p 456s 789s 11z', '1z'));
     expect(n.some(x => x.startsWith('四歸二'))).toBe(true);

@@ -44,7 +44,7 @@ Suits and colour
 - 大五門齊 replaces 小五門齊; 七門齊 replaces 五門齊; 大七門齊 replaces 小七門齊.
 
 Sets
-- 對對胡 replaces 對碰.
+- 對對胡 and 對碰 both count (house rule, 2026-12-29).
 - 全么 replaces 對對胡 and 全帶么; 花么 replaces 對對胡 and 混帶么. 全帶么 and 混帶么 never both.
 - 間間胡 replaces 對對胡, 門清/門清一摸五, 自摸 and the 暗間 items.
 - Kongs: only the highest 槓類 item counts (e.g. 陰陽槓 replaces 明槓 + 暗槓). 槓類 and 暗間類 both count (sheet says kongs count as 暗間).
