@@ -23,3 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 ml/datasets/
+ml/.venv/
+ml/runs/
+ml/*.pt
+ml/real/
+ml/*.log

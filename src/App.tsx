@@ -6,6 +6,7 @@ import { type OpenGroup, scoreTiles } from './scoring/fromTiles';
 import { FAN_TABLE, fanHelp } from './scoring/fanHelp';
 import { type Dealer, dealerFan, settle } from './scoring/payment';
 import { loadApiKey, saveApiKey, setupLink, takeKeyFromLink } from './vision/apiKey';
+import type { Recognized } from './vision/recognize';
 import { TileFace } from './TileFace';
 import { type Tile, FLOWER_CHARS, FLOWER_ICONS, WIND_NAMES, flowerName, flowerNumber, isHonour, suitOf, tileName } from './scoring/tiles';
 
@@ -114,20 +115,38 @@ export default function App() {
     if (f) void recognize(f);
   }
 
-  async function recognize(photo: File) {
+  /** Put a read hand into the calculator. */
+  function applyRead(r: Recognized) {
+    const meldTiles = r.melds.flatMap(m => groupTiles({ kind: m.kind === 'chow' ? 'chow' : m.kind === 'pung' ? 'pung' : 'kong', tile: m.tile, declared: true, concealedKong: false, hasWin: false, exposed: true }));
+    setTiles([...meldTiles, ...r.concealed]);
+    // The winning tile the photo shows (its last copy in the 暗 row); otherwise the last tile.
+    const w = r.winning === null ? -1 : r.concealed.lastIndexOf(r.winning);
+    setWinIdx(w >= 0 ? meldTiles.length + w : null);
+    setOpen(r.melds.filter(m => m.kind !== 'ankong').map(m => ({ kind: m.kind === 'minkong' ? 'kong' : m.kind as 'chow' | 'pung', tile: m.tile })));
+    setFlowers(r.flowers); setSeen({});
+  }
+
+  /** Read on the phone first; ask Claude only when the quick read isn't sure (and a key is saved), or when asked to. */
+  async function recognize(photo: File, useClaude = false) {
     setPhoto(photo);
-    if (!apiKey) { setEditKey(true); setVision({ busy: false, error: true, message: 'Enter your Anthropic API key below, then tap Read again.' }); return; }
     setVision({ busy: true, message: 'Reading tiles…' });
+    if (!useClaude) {
+      try {
+        const [{ detectTiles }, { layoutHand }] = await Promise.all([import('./vision/detect'), import('./vision/layout')]);
+        const l = layoutHand(await detectTiles(photo));
+        if (l.confident || !apiKey) {
+          applyRead(l);
+          setVision({ busy: false, message: l.confident ? '' : 'Quick read wasn’t sure of everything: check the tiles, the 明 sets and the winning tile.' });
+          return;
+        }
+      } catch (e) {
+        if (!apiKey) { setVision({ busy: false, error: true, message: `Could not read the photo: ${e instanceof Error ? e.message : String(e)}` }); return; }
+      }
+    }
+    if (!apiKey) { setEditKey(true); setVision({ busy: false, error: true, message: 'Enter your Anthropic API key below, then tap Ask Claude.' }); return; }
     try {
       const { imageToBase64, recognizeHand } = await import('./vision/recognize');
-      const r = await recognizeHand(apiKey, await imageToBase64(photo));
-      const meldTiles = r.melds.flatMap(m => groupTiles({ kind: m.kind === 'chow' ? 'chow' : m.kind === 'pung' ? 'pung' : 'kong', tile: m.tile, declared: true, concealedKong: false, hasWin: false, exposed: true }));
-      setTiles([...meldTiles, ...r.concealed]);
-      // The winning tile the photo shows (its last copy in the 暗 row); otherwise the last tile.
-      const w = r.winning === null ? -1 : r.concealed.lastIndexOf(r.winning);
-      setWinIdx(w >= 0 ? meldTiles.length + w : null);
-      setOpen(r.melds.filter(m => m.kind !== 'ankong').map(m => ({ kind: m.kind === 'minkong' ? 'kong' : m.kind as 'chow' | 'pung', tile: m.tile })));
-      setFlowers(r.flowers); setSeen({});
+      applyRead(await recognizeHand(apiKey, await imageToBase64(photo)));
       setVision({ busy: false, message: '' });
     } catch (e) {
       const status = (e as { status?: number }).status;
@@ -245,7 +264,7 @@ export default function App() {
             <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={pickPhoto} />
             <input ref={libraryInput} type="file" accept="image/*" hidden onChange={pickPhoto} />
           </span>
-          {photo && !vision.busy && apiKey && <button type="button" onClick={() => void recognize(photo)}>Read again</button>}
+          {photo && !vision.busy && <button type="button" onClick={() => void recognize(photo, true)}>Ask Claude</button>}
         </div>
         {apiKey && !editKey ? (
           <>
