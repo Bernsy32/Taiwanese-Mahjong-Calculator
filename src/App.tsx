@@ -329,12 +329,12 @@ export default function App() {
         </div>
         <div className="row">
           <span className="photo-pick">
-            <button type="button" disabled={vision.busy} aria-expanded={photoMenu === 'teach'} onClick={() => openPhoto('teach')}>
+            <button type="button" className="primary" disabled={vision.busy} aria-expanded={photoMenu === 'teach'} onClick={() => openPhoto('teach')}>
               🌸 {flowersTaught ? 'Re-teach my flowers' : 'Teach my flowers'}
             </button>
             {photoMenu === 'teach' && photoChoices('teach')}
+            <button type="button" className="help teach-help" aria-label="How to teach your flowers" onClick={() => setShowTeachHelp(true)}>?</button>
           </span>
-          <button type="button" className="help" aria-label="How to teach your flowers" onClick={() => setShowTeachHelp(true)}>?</button>
           {flowersTaught && <span className="muted">Your flowers are learned on this phone.</span>}
           {flowersTaught && <button type="button" className="link" onClick={() => { forgetFlowerRefs(); setFlowersTaught(false); }}>Forget</button>}
         </div>
