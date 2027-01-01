@@ -121,3 +121,4 @@ html, body, button, input, select, label { touch-action: manipulation; }
 .photo-menu button { text-align: left; padding: .75rem 1rem; border: none; border-bottom: 1px solid #eee; background: #fff; font-size: 1rem; cursor: pointer; }
 .photo-menu button:last-child { border-bottom: none; }
 .photo-menu button:active { background: #f0f0f0; }
+details.photo button.primary { padding-left: 0.6rem; padding-right: 0.6rem; }
