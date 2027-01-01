@@ -152,3 +152,16 @@ it('莊 and 拉莊 count in the total fan', () => {
   expect(document.querySelector('tbody')!.textContent).toContain('拉莊 連2');
   expect(total()).toContain('133');
 });
+
+it('on 自摸, 莊 counts in the total only when I am the dealer', () => {
+  render(<App />);
+  tap('中', 3); tap('發', 3); tap('白', 3);
+  ['一萬', '二萬', '三萬', '四萬', '伍萬', '六萬', '九萬', '九萬'].forEach(n => tap(n));
+  fireEvent.click(screen.getByLabelText('自摸'));
+  const total = Number(document.querySelector('tfoot td.num')!.textContent);
+  expect(screen.getByText(/on the dealer's payment only/)).toBeTruthy();   // someone else is dealer
+  expect(document.querySelector('tbody')!.textContent).not.toContain('莊');
+  fireEvent.click(screen.getByRole('button', { name: '莊' }));             // I am the dealer
+  expect(document.querySelector('tbody')!.textContent).toContain('莊');
+  expect(Number(document.querySelector('tfoot td.num')!.textContent)).toBe(total + 1);
+});

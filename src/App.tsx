@@ -82,8 +82,8 @@ export default function App() {
   const [selfDrawn, setSelfDrawn] = useState(false);
   const [dealer, setDealer] = useState<Dealer>('other');
   const [streak, setStreak] = useState(0);
-  // 莊 / 拉莊 is part of the fan whenever the dealer pays or wins.
-  const dealerInvolved = dealer === 'me' || selfDrawn || dealer === 'discarder';
+  // 莊 / 拉莊 counts in the total when I'm the dealer or the dealer discarded; when someone else is dealer and I 自摸 it only adds to the dealer's payment.
+  const dealerInvolved = dealer === 'me' || (!selfDrawn && dealer === 'discarder');
   const [editKey, setEditKey] = useState(false);
   const [situation, setSituation] = useState<Situation>({});
   const [seen, setSeen] = useState<Record<number, number>>({});
@@ -492,7 +492,7 @@ export default function App() {
                   const label = { discarder: 'Discarder pays', dealer: 'Dealer (莊) pays', each: 'Each player pays' };
                   return (
                     <>
-                      {selfDrawn && dealer !== 'me' && <p className="muted">{streak ? `拉莊 連${streak}` : '莊'} counts only on the dealer's payment; the other two pay {result.total} 番.</p>}
+                      {selfDrawn && dealer !== 'me' && <p className="muted">{streak ? `拉莊 連${streak}` : '莊'}: +{dealerFan(streak)} 番 on the dealer's payment only</p>}
                       {pay.payers.map(p => (
                         <p key={p.who}>{p.who === 'each' && pay.payers.length > 1 ? 'Other two pay' : label[p.who]}: <strong>{p.amount}</strong>{p.count > 1 ? ` × ${p.count}` : ''}</p>
                       ))}

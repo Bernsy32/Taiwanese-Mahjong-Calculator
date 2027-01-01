@@ -29,10 +29,26 @@ def mahjong_data_map(name: str) -> int:
     return {1: 27, 2: 28, 3: 29, 4: 30, 5: 31, 6: 32, 7: 33}[n]  # 45 中, 46 發, 47 白
 
 
+CALVIN_FLOWERS = {'springflower': 34, 'summerflower': 35, 'fallflower': 36, 'winterflower': 37,
+                  'Plumflower': 38, 'Orchidflower': 39, 'Chrysanthemumflower': 40, 'Bambooflower': 41}
+
+
+def calvin_map(name: str) -> int:
+    """Calvin Hsu's Mahjong v4 (Taiwanese set, close-ups, all 8 flowers)."""
+    if name in CALVIN_FLOWERS: return CALVIN_FLOWERS[name]
+    for kind, base in (('character', 0), ('dot', 9), ('bamboo', 18)):
+        if name.startswith(kind): return base + int(name[len(kind):]) - 1
+    return {'windeast': 27, 'windsouth': 28, 'windwest': 29, 'windnorth': 30,
+            'dragonred': 31, 'dragongreen': 32, 'dragonwhite': 33}[name]
+
+
 SOURCES = [
-    # (folder, mapper, {source split: output split})
-    ('Mahjong-Tiles-Merged.v1i.yolov8', merged_map, {'train': 'train', 'valid': 'val', 'test': 'test'}),
-    ('mahjong_data.v3i.yolov8', mahjong_data_map, {'train': 'train'}),
+    # (folder, mapper, {source split: output split}, repeat)
+    ('Mahjong-Tiles-Merged.v1i.yolov8', merged_map, {'train': 'train', 'valid': 'val', 'test': 'test'}, 1),
+    ('mahjong_data.v3i.yolov8', mahjong_data_map, {'train': 'train'}, 1),
+    ('Mahjong.v4i.yolov8', calvin_map, {'train': 'train', 'valid': 'val', 'test': 'test'}, 1),
+    # The user's own table photos (own_labels.py, already in these class codes), repeated so they weigh more.
+    ('own', None, {'.': 'train'}, 8),
 ]
 
 
@@ -44,9 +60,9 @@ def names_of(folder: Path) -> list[str]:
 def main() -> None:
     if OUT.exists(): shutil.rmtree(OUT)
     counts = [0] * len(NAMES)
-    for folder_name, mapper, splits in SOURCES:
+    for folder_name, mapper, splits, repeat in SOURCES:
         folder = ROOT / folder_name
-        remap = [mapper(n) for n in names_of(folder)]
+        remap = [mapper(n) for n in names_of(folder)] if mapper else list(range(len(NAMES)))
         tag = folder_name.split('.')[0]
         for src, dst in splits.items():
             (OUT / dst / 'images').mkdir(parents=True, exist_ok=True)
@@ -59,12 +75,13 @@ def main() -> None:
                     parts = line.split()
                     if len(parts) != 5: continue  # skip empty lines and polygon labels
                     c = remap[int(parts[0])]
-                    counts[c] += 1
+                    counts[c] += repeat
                     rows.append(' '.join([str(c), *parts[1:]]))
                 if not rows: continue
-                name = f'{tag}_{img.name}'
-                os.link(img, OUT / dst / 'images' / name)
-                (OUT / dst / 'labels' / (Path(name).stem + '.txt')).write_text('\n'.join(rows) + '\n')
+                for r in range(repeat):
+                    name = f'{tag}_{img.name}' if repeat == 1 else f'{tag}{r}_{img.name}'
+                    os.link(img, OUT / dst / 'images' / name)
+                    (OUT / dst / 'labels' / (Path(name).stem + '.txt')).write_text('\n'.join(rows) + '\n')
     (OUT / 'data.yaml').write_text(
         f'path: {OUT.as_posix()}\ntrain: train/images\nval: val/images\ntest: test/images\n'
         f'nc: {len(NAMES)}\nnames: {NAMES}\n', encoding='utf-8')
