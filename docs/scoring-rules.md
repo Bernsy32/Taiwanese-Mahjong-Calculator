@@ -11,6 +11,7 @@ Source: 台灣麻將計算表 2022 (house rules). Counted in fan (番).
 - A winning hand is 17 tiles, flowers not counted.
 - 門清 / 門清一摸五: only 上 and 碰 break it; a kong (明 or 暗) does not (2026-12-28). Same for 間間胡.
 - 缺一門 also counts 門清 (the sheet's 不計門清 is a mistake).
+- 缺一門 does not count when the hand has any 番字 (a wind or dragon pung/kong); an honour pair alone is fine (house rule, 2026-12-31).
 - 雞胡 applies only when nothing scores apart from flower items; any seat-wind (字類) fan disqualifies both. The only difference is flowers: 小雞胡 may hold flowers (flower fan still adds — assumed, unconfirmed); 大雞胡 has none.
 - Rule 9: when two items always come together, only the larger counts. Overlap list below — accepted 2026-12-26.
 

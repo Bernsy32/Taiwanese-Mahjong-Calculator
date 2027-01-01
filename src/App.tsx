@@ -82,6 +82,8 @@ export default function App() {
   const [selfDrawn, setSelfDrawn] = useState(false);
   const [dealer, setDealer] = useState<Dealer>('other');
   const [streak, setStreak] = useState(0);
+  // 莊 / 拉莊 is part of the fan whenever the dealer pays or wins.
+  const dealerInvolved = dealer === 'me' || selfDrawn || dealer === 'discarder';
   const [editKey, setEditKey] = useState(false);
   const [situation, setSituation] = useState<Situation>({});
   const [seen, setSeen] = useState<Record<number, number>>({});
@@ -259,6 +261,7 @@ export default function App() {
               <li>Tap 🌸 Teach my flowers and take the photo from above, in good light.</li>
               <li>Done. Do it once per phone, and again if you change tile sets.</li>
             </ol>
+            <p className="muted">Note: the first photo takes a little longer while the tile reader loads onto the phone. After that, photos read almost instantly.</p>
           </div>
         </div>
       )}
@@ -314,7 +317,7 @@ export default function App() {
         </div>
       </section>
 
-      <details className="photo">
+      <details className="photo" onToggle={e => { if ((e.currentTarget as HTMLDetailsElement).open) void import('./vision/detect').then(m => m.preloadDetector()); }}>
         <summary>From a photo</summary>
         <div className="row">
           {/* One button with our own menu, so phones whose picker has no camera option (Android) still get one. */}
@@ -461,8 +464,24 @@ export default function App() {
                         </Fragment>
                       );
                     })}
+                    {dealerInvolved && (() => {
+                      const name = streak ? '拉莊' : '莊';
+                      return (
+                        <tr>
+                          <td>
+                            {streak ? `拉莊 連${streak}` : '莊'}
+                            <span className="help-wrap">
+                              <button type="button" className="help" aria-label={`What is ${name}?`} aria-expanded={helpFor === name}
+                                onClick={() => setHelpFor(h => (h === name ? null : name))}>?</button>
+                              {helpFor === name && <span className="help-bubble" role="tooltip">{fanHelp(name)}</span>}
+                            </span>
+                          </td>
+                          <td className="num">{dealerFan(streak)}</td>
+                        </tr>
+                      );
+                    })()}
                   </tbody>
-                  <tfoot><tr><td>Total</td><td className="num">{result.total}</td></tr></tfoot>
+                  <tfoot><tr><td>Total</td><td className="num">{result.total + (dealerInvolved ? dealerFan(streak) : 0)}</td></tr></tfoot>
                 </table>
                 <div className="row">
                   <label>Base (底) <input type="number" min={0} value={base} onChange={e => setBase(Number(e.target.value))} /></label>
@@ -470,11 +489,10 @@ export default function App() {
                 </div>
                 {(() => {
                   const pay = settle({ base, perFan }, result.total, selfDrawn, dealer, streak);
-                  const involved = dealer === 'me' || selfDrawn || dealer === 'discarder';
                   const label = { discarder: 'Discarder pays', dealer: 'Dealer (莊) pays', each: 'Each player pays' };
                   return (
                     <>
-                      {involved && <p className="muted">{streak ? `拉莊 連${streak}` : '莊'}: +{dealerFan(streak)} 番 on payments with the dealer</p>}
+                      {selfDrawn && dealer !== 'me' && <p className="muted">{streak ? `拉莊 連${streak}` : '莊'} counts only on the dealer's payment; the other two pay {result.total} 番.</p>}
                       {pay.payers.map(p => (
                         <p key={p.who}>{p.who === 'each' && pay.payers.length > 1 ? 'Other two pay' : label[p.who]}: <strong>{p.amount}</strong>{p.count > 1 ? ` × ${p.count}` : ''}</p>
                       ))}

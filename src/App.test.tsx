@@ -138,3 +138,17 @@ it('the API key settings stay hidden until the API key link is tapped', () => {
   fireEvent.click(screen.getByText(/^API key/));
   expect(screen.getByLabelText(/Anthropic API key/)).toBeTruthy();
 });
+
+it('莊 and 拉莊 count in the total fan', () => {
+  render(<App />);
+  tap('中', 3); tap('發', 3); tap('白', 3);
+  ['一萬', '二萬', '三萬', '四萬', '伍萬', '六萬', '九萬', '九萬'].forEach(n => tap(n));
+  const total = () => document.querySelector('tfoot')!.textContent;
+  expect(total()).toContain('128');
+  fireEvent.click(screen.getByRole('button', { name: '莊' }));
+  expect(document.querySelector('tbody')!.textContent).toContain('莊');
+  expect(total()).toContain('129');
+  fireEvent.change(screen.getByLabelText('拉莊'), { target: { value: '2' } });
+  expect(document.querySelector('tbody')!.textContent).toContain('拉莊 連2');
+  expect(total()).toContain('133');
+});

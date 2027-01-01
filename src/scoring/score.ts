@@ -189,7 +189,9 @@ function handItems(h: HandInput, all: Tile[], waits: Tile[], special: boolean): 
 
   // 顏色
   const suits = new Set(all.filter(t => !isHonour(t)).map(suitOf));
-  if (suits.size === 2) it.add('缺一門', 5);
+  // 缺一門 doesn't count with any 番字 (a wind or dragon pung/kong); an honour pair is fine (house rule, 2026-12-31).
+  const honourSet = own.some((n, t) => isHonour(t) && n >= 3);
+  if (suits.size === 2 && !honourSet) it.add('缺一門', 5);
   if (suits.size === 1) it.add(hasHonour ? '混一色' : '清一色', hasHonour ? 30 : 60);
   if (suits.size === 0) it.add('字一色', 120);
   const green = new Set([19, 20, 21, 23, 25, 32]);

@@ -1,4 +1,4 @@
-import * as ort from 'onnxruntime-web/wasm';
+import * as ort from 'onnxruntime-web/webgpu';
 import type { Box } from './layout';
 
 /** The tile detector (YOLO11n, ml/train.py) exported to ONNX; runs on the phone, no key or network needed after loading. */
@@ -8,10 +8,28 @@ const CLASSES = 42;
 
 let session: Promise<ort.InferenceSession> | null = null;
 function load() {
-  // GitHub Pages can't send the headers threads need, so run single-threaded.
+  // GitHub Pages can't send the headers threads need, so the CPU path runs single-threaded.
   ort.env.wasm.numThreads = 1;
-  session ??= ort.InferenceSession.create(MODEL_URL, { executionProviders: ['wasm'] }).catch(e => { session = null; throw e; });
+  session ??= create().catch(e => { session = null; throw e; });
   return session;
+}
+
+/** The phone's GPU (WebGPU) is ~7x faster; fall back to the CPU where it isn't available. The first GPU run
+ *  compiles shaders (~1 s), so do a warm-up run on a blank image before the real photo arrives. */
+async function create() {
+  if ('gpu' in navigator) {
+    try {
+      const s = await ort.InferenceSession.create(MODEL_URL, { executionProviders: ['webgpu'] });
+      await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', new Float32Array(3 * SIZE * SIZE), [1, 3, SIZE, SIZE]) });
+      return s;
+    } catch { /* no usable GPU: use the CPU */ }
+  }
+  return ort.InferenceSession.create(MODEL_URL, { executionProviders: ['wasm'] });
+}
+
+/** Start downloading and warming up the detector ahead of the first photo. */
+export function preloadDetector() {
+  load().catch(() => { /* retried when a photo is read */ });
 }
 
 /** Letterbox the photo into 640×640 (grey padding, as in training) and return CHW floats plus the scale/offset used. */

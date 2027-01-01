@@ -16,7 +16,7 @@ Scoring logic lives in `src/scoring/` (`score.ts` is the fan engine). Rule decis
 
 ## Photo recognition
 
-**📷 Upload Photo** (under "From a photo") reads the tiles on the phone itself: a small tile detector (YOLO11n, `public/models/tiles.onnx`, run with onnxruntime-web) finds every tile, and `src/vision/layout.ts` works out the rows, the 明 sets, the 暗 hand, the winning tile (the tile set apart from the rows) and the flowers. No API key or internet is needed after the first load (about 14 MB, then cached).
+**📷 Upload Photo** (under "From a photo") reads the tiles on the phone itself: a small tile detector (YOLO11n, `public/models/tiles.onnx`, run with onnxruntime-web) finds every tile, and `src/vision/layout.ts` works out the rows, the 明 sets, the 暗 hand, the winning tile (the tile set apart from the rows) and the flowers. It uses the phone's graphics chip (WebGPU) where available, falling back to the processor. No API key or internet is needed after the first load (about 7 MB compressed, then cached). The first photo is slower because the reader loads and warms up; it starts loading when "From a photo" is opened, and later photos read almost instantly.
 
 If the layout doesn't make a complete hand and an Anthropic API key is saved, the photo goes to Claude (`claude-opus-5-5`) instead; **Ask Claude** forces that. The key is optional, stays in that browser's localStorage, and each Claude read is one paid API call.
 

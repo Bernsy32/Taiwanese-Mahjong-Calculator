@@ -60,6 +60,12 @@ describe('scoreHand', () => {
     expect(n).toContain('暗龍');
   });
 
+  it('缺一門 does not count with any 番字 (honour pung/kong), but an honour pair is fine', () => {
+    expect(names(hand('123m 456m 234p 678p 555z 99p', '9p'))).not.toContain('缺一門');
+    expect(names(hand('123m 456m 234p 678p 777z 99p', '9p'))).not.toContain('缺一門');
+    expect(names(hand('123m 456m 789m 234p 678p 11z', '1z'))).toContain('缺一門');
+  });
+
   it('四絕: last copy of a single wait, won on a discard', () => {
     const base = hand('456m 234p 555s 678s 22z 789m', '2z', {});
     expect(names(base)).not.toContain('四絕');
