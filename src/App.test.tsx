@@ -131,3 +131,10 @@ it('the ? next to Teach my flowers opens the instructions', () => {
   fireEvent.click(within(dialog).getByLabelText('Close'));
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+it('the API key settings stay hidden until the API key link is tapped', () => {
+  render(<App />);
+  expect(screen.queryByLabelText(/Anthropic API key/)).toBeNull();
+  fireEvent.click(screen.getByText(/^API key/));
+  expect(screen.getByLabelText(/Anthropic API key/)).toBeTruthy();
+});

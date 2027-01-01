@@ -53,6 +53,8 @@ export default function App() {
   const [helpFor, setHelpFor] = useState<string | null>(null);
   const [showList, setShowList] = useState(false);
   const [showTeachHelp, setShowTeachHelp] = useState(false);
+  /** The optional Claude key settings stay tucked away behind the "API key" link. */
+  const [showApi, setShowApi] = useState(false);
   const [fanQuery, setFanQuery] = useState('');
   /** Which photo button's menu is open: reading a hand, or teaching the flower tiles. */
   const [photoMenu, setPhotoMenu] = useState<null | 'read' | 'teach'>(null);
@@ -173,7 +175,7 @@ export default function App() {
         if (!apiKey) { setVision({ busy: false, error: true, message: `Could not read the photo: ${e instanceof Error ? e.message : String(e)}` }); return; }
       }
     }
-    if (!apiKey) { setEditKey(true); setVision({ busy: false, error: true, message: 'Enter your Anthropic API key below, then tap Ask Claude.' }); return; }
+    if (!apiKey) { setShowApi(true); setEditKey(true); setVision({ busy: false, error: true, message: 'Enter your Anthropic API key below, then tap Ask Claude.' }); return; }
     try {
       const { imageToBase64, recognizeHand } = await import('./vision/recognize');
       applyRead(await recognizeHand(apiKey, await imageToBase64(photo)));
@@ -324,7 +326,6 @@ export default function App() {
             <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={pickPhoto} />
             <input ref={libraryInput} type="file" accept="image/*" hidden onChange={pickPhoto} />
           </span>
-          {photo && !vision.busy && <button type="button" onClick={() => void recognize(photo, true)}>Ask Claude</button>}
         </div>
         <div className="row">
           <span className="photo-pick">
@@ -337,6 +338,9 @@ export default function App() {
           {flowersTaught && <span className="muted">Your flowers are learned on this phone.</span>}
           {flowersTaught && <button type="button" className="link" onClick={() => { forgetFlowerRefs(); setFlowersTaught(false); }}>Forget</button>}
         </div>
+        <button type="button" className="link api-link" aria-expanded={showApi} onClick={() => setShowApi(v => !v)}>API key {showApi ? '▾' : '▸'}</button>
+        {showApi && (<>
+        {photo && !vision.busy && <div className="row"><button type="button" onClick={() => void recognize(photo, true)}>Ask Claude</button></div>}
         {apiKey && !editKey ? (
           <>
             <div className="row"><span className="muted">{keyFromLink ? 'API key saved on this phone from the setup link.' : 'API key saved in this browser.'}</span>
@@ -352,12 +356,13 @@ export default function App() {
           </>
         ) : (
           <div className="row">
-            <label>Anthropic API key (optional, Claude backup) <input type="password" value={apiKey} placeholder="sk-ant-…" autoComplete="off"
+            <label>Anthropic API key (optional) <input type="password" value={apiKey} placeholder="sk-ant-…" autoComplete="off"
               onChange={e => { setApiKey(e.target.value.trim()); saveApiKey(e.target.value.trim()); }}
               onBlur={() => apiKey && setEditKey(false)} /></label>
             <span className="muted">Kept in this browser only.</span>
           </div>
         )}
+        </>)}
       </details>
       {vision.message && <p className={vision.error ? 'error' : ''}>{vision.message}</p>}
 
