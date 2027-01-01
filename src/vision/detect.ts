@@ -57,10 +57,11 @@ export function decode(out: Float32Array, anchors: number, scale: number, dx: nu
   return kept;
 }
 
-export async function detectTiles(file: File): Promise<Box[]> {
+/** Find the tiles in a photo; also returns the decoded image so flowers can be cut out of it. */
+export async function detectTiles(file: File): Promise<{ boxes: Box[]; image: ImageBitmap }> {
   const [s, bitmap] = await Promise.all([load(), createImageBitmap(file, { imageOrientation: 'from-image' })]);
   const { tensor, scale, dx, dy } = toTensor(bitmap);
   const out = await s.run({ [s.inputNames[0]]: tensor });
   const y = out[s.outputNames[0]];
-  return decode(y.data as Float32Array, y.dims[2], scale, dx, dy);
+  return { boxes: decode(y.data as Float32Array, y.dims[2], scale, dx, dy), image: bitmap };
 }

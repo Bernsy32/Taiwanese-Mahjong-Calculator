@@ -7,6 +7,8 @@ import { FAN_TABLE, fanHelp } from './scoring/fanHelp';
 import { type Dealer, dealerFan, settle } from './scoring/payment';
 import { loadApiKey, saveApiKey, setupLink, takeKeyFromLink } from './vision/apiKey';
 import type { Recognized } from './vision/recognize';
+import { cropTile, forgetFlowerRefs, loadFlowerRefs, matchFlowers, saveFlowerRefs, teachingOrder } from './vision/flowers';
+import { FLOWER_BASE } from './vision/layout';
 import { TileFace } from './TileFace';
 import { type Tile, FLOWER_CHARS, FLOWER_ICONS, WIND_NAMES, flowerName, flowerNumber, isHonour, suitOf, tileName } from './scoring/tiles';
 
@@ -40,6 +42,8 @@ function TileButton({ t, onClick, extra = '', disabled }: { t: Tile; onClick?: (
   );
 }
 
+/** Android's photo picker has no camera option, so Android gets our own Take Photo / Photo Library menu; iPhone's picker already offers both. */
+const isAndroid = () => /Android/i.test(navigator.userAgent);
 const isOpen = (g: Group) => g.declared && !g.concealedKong;
 export default function App() {
   const [tiles, setTiles] = useState<Tile[]>([]);
@@ -48,14 +52,18 @@ export default function App() {
   const [open, setOpen] = useState<OpenGroup[]>([]);
   const [helpFor, setHelpFor] = useState<string | null>(null);
   const [showList, setShowList] = useState(false);
+  const [showTeachHelp, setShowTeachHelp] = useState(false);
   const [fanQuery, setFanQuery] = useState('');
-  const [photoMenu, setPhotoMenu] = useState(false);
+  /** Which photo button's menu is open: reading a hand, or teaching the flower tiles. */
+  const [photoMenu, setPhotoMenu] = useState<null | 'read' | 'teach'>(null);
+  const photoMode = useRef<'read' | 'teach'>('read');
+  const [flowersTaught, setFlowersTaught] = useState(() => Object.keys(loadFlowerRefs()).length === 8);
   const cameraInput = useRef<HTMLInputElement>(null);
   const libraryInput = useRef<HTMLInputElement>(null);
   // Tapping anywhere outside the photo menu closes it.
   useEffect(() => {
     if (!photoMenu) return;
-    const close = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.photo-pick')) setPhotoMenu(false); };
+    const close = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.photo-pick')) setPhotoMenu(null); };
     document.addEventListener('pointerdown', close);
     return () => document.removeEventListener('pointerdown', close);
   }, [photoMenu]);
@@ -112,7 +120,26 @@ export default function App() {
   function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     e.target.value = '';
-    if (f) void recognize(f);
+    if (f) void (photoMode.current === 'teach' ? teachFlowers(f) : recognize(f));
+  }
+
+  /** Learn this phone's own flower tiles from one photo of all 8 in a row (春夏秋冬 then 梅蘭竹菊). */
+  async function teachFlowers(photo: File) {
+    setVision({ busy: true, message: 'Learning your flowers…' });
+    try {
+      const { detectTiles } = await import('./vision/detect');
+      const { boxes, image } = await detectTiles(photo);
+      const order = teachingOrder(boxes);
+      if (!order) {
+        setVision({ busy: false, error: true, message: `Found ${boxes.length} tiles; the photo needs exactly your 8 flower tiles in one row, 春夏秋冬 then 梅蘭竹菊. Try again.` });
+        return;
+      }
+      saveFlowerRefs(Object.fromEntries(order.map((b, i) => [i + 1, cropTile(image, b)])));
+      setFlowersTaught(true);
+      setVision({ busy: false, message: 'Flowers learned ✓ Photos read on this phone now use your own flower tiles.' });
+    } catch (e) {
+      setVision({ busy: false, error: true, message: `Could not read the photo: ${e instanceof Error ? e.message : String(e)}` });
+    }
   }
 
   /** Put a read hand into the calculator. */
@@ -133,7 +160,10 @@ export default function App() {
     if (!useClaude) {
       try {
         const [{ detectTiles }, { layoutHand }] = await Promise.all([import('./vision/detect'), import('./vision/layout')]);
-        const l = layoutHand(await detectTiles(photo));
+        const { boxes, image } = await detectTiles(photo);
+        const refs = loadFlowerRefs();
+        const crops = new Map(boxes.filter(b => b.cls >= FLOWER_BASE).map(b => [b, cropTile(image, b)] as const));
+        const l = layoutHand(Object.keys(refs).length ? matchFlowers(boxes, crops, refs) : boxes);
         if (l.confident || !apiKey) {
           applyRead(l);
           setVision({ busy: false, message: l.confident ? '' : 'Quick read wasn’t sure of everything: check the tiles, the 明 sets and the winning tile.' });
@@ -158,6 +188,24 @@ export default function App() {
           : `Could not read the photo: ${text}`;
       setVision({ busy: false, error: true, message });
     }
+  }
+
+  /** A photo button: iPhone's own picker already offers camera or library; Android gets our menu. */
+  function openPhoto(mode: 'read' | 'teach') {
+    if (isAndroid()) { setPhotoMenu(m => (m === mode ? null : mode)); return; }
+    photoMode.current = mode;
+    libraryInput.current?.click();
+  }
+
+  /** The Take Photo / Photo Library menu; `mode` says what the chosen photo is for. */
+  function photoChoices(mode: 'read' | 'teach') {
+    const choose = (input: React.RefObject<HTMLInputElement | null>) => { photoMode.current = mode; setPhotoMenu(null); input.current?.click(); };
+    return (
+      <span className="photo-menu" role="menu">
+        <button type="button" role="menuitem" onClick={() => choose(cameraInput)}>📷 Take Photo</button>
+        <button type="button" role="menuitem" onClick={() => choose(libraryInput)}>🖼️ Photo Library</button>
+      </span>
+    );
   }
 
   const result = useMemo(() => {
@@ -195,6 +243,23 @@ export default function App() {
         <h1>Taiwanese Mahjong Calculator</h1>
         <button type="button" className="list-btn" onClick={() => setShowList(true)}>番數表</button>
       </div>
+      {showTeachHelp && (
+        <div className="overlay" onClick={() => setShowTeachHelp(false)}>
+          <div className="sheet" role="dialog" aria-label="How to teach your flowers" onClick={e => e.stopPropagation()}>
+            <div className="sheet-head">
+              <h2>🌸 Teach my flowers</h2>
+              <button type="button" className="close" aria-label="Close" onClick={() => setShowTeachHelp(false)}>✕</button>
+            </div>
+            <p>Flower tiles look different in every set. Teach this phone yours once, and photos will read your flowers correctly.</p>
+            <ol>
+              <li>Lay your 8 flower tiles face up in one row, in this order: 春 夏 秋 冬 (red numbers 1–4), then 梅 蘭 菊 竹 (blue numbers 1–4).</li>
+              <li>Leave a small gap around them and keep other tiles out of the picture.</li>
+              <li>Tap 🌸 Teach my flowers and take the photo from above, in good light.</li>
+              <li>Done. Do it once per phone, and again if you change tile sets.</li>
+            </ol>
+          </div>
+        </div>
+      )}
       {showList && (
         <div className="overlay" onClick={() => setShowList(false)}>
           <div className="sheet" role="dialog" aria-label="番數表" onClick={e => e.stopPropagation()}>
@@ -252,19 +317,25 @@ export default function App() {
         <div className="row">
           {/* One button with our own menu, so phones whose picker has no camera option (Android) still get one. */}
           <span className="photo-pick">
-            <button type="button" className="primary" disabled={vision.busy} aria-expanded={photoMenu} onClick={() => setPhotoMenu(m => !m)}>
-              {vision.busy ? 'Reading…' : '📷 Photo'}
+            <button type="button" className="primary" disabled={vision.busy} aria-expanded={photoMenu === 'read'} onClick={() => openPhoto('read')}>
+              {vision.busy ? 'Reading…' : '📷 Upload Photo'}
             </button>
-            {photoMenu && (
-              <span className="photo-menu" role="menu">
-                <button type="button" role="menuitem" onClick={() => { setPhotoMenu(false); cameraInput.current?.click(); }}>📷 Take Photo</button>
-                <button type="button" role="menuitem" onClick={() => { setPhotoMenu(false); libraryInput.current?.click(); }}>🖼️ Photo Library</button>
-              </span>
-            )}
+            {photoMenu === 'read' && photoChoices('read')}
             <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={pickPhoto} />
             <input ref={libraryInput} type="file" accept="image/*" hidden onChange={pickPhoto} />
           </span>
           {photo && !vision.busy && <button type="button" onClick={() => void recognize(photo, true)}>Ask Claude</button>}
+        </div>
+        <div className="row">
+          <span className="photo-pick">
+            <button type="button" disabled={vision.busy} aria-expanded={photoMenu === 'teach'} onClick={() => openPhoto('teach')}>
+              🌸 {flowersTaught ? 'Re-teach my flowers' : 'Teach my flowers'}
+            </button>
+            {photoMenu === 'teach' && photoChoices('teach')}
+          </span>
+          <button type="button" className="help" aria-label="How to teach your flowers" onClick={() => setShowTeachHelp(true)}>?</button>
+          {flowersTaught && <span className="muted">Your flowers are learned on this phone.</span>}
+          {flowersTaught && <button type="button" className="link" onClick={() => { forgetFlowerRefs(); setFlowersTaught(false); }}>Forget</button>}
         </div>
         {apiKey && !editKey ? (
           <>
@@ -281,7 +352,7 @@ export default function App() {
           </>
         ) : (
           <div className="row">
-            <label>Anthropic API key <input type="password" value={apiKey} placeholder="sk-ant-…" autoComplete="off"
+            <label>Anthropic API key (optional, Claude backup) <input type="password" value={apiKey} placeholder="sk-ant-…" autoComplete="off"
               onChange={e => { setApiKey(e.target.value.trim()); saveApiKey(e.target.value.trim()); }}
               onBlur={() => apiKey && setEditKey(false)} /></label>
             <span className="muted">Kept in this browser only.</span>

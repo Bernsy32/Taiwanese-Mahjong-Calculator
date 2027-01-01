@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import App from './App';
 
 afterEach(cleanup);
@@ -102,12 +102,32 @@ it('番數表 search filters the list', () => {
   expect(within(sheet).getByText('找不到「zzz」')).toBeTruthy();
 });
 
-it('one photo button opens a Take Photo / Photo Library menu', () => {
+it('on Android the photo button opens a Take Photo / Photo Library menu', () => {
+  const ua = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 14)');
   render(<App />);
   expect(screen.queryByRole('menu')).toBeNull();
-  fireEvent.click(screen.getByText('📷 Photo'));
+  fireEvent.click(screen.getByText('📷 Upload Photo'));
   const menu = screen.getByRole('menu');
   expect(within(menu).getAllByRole('menuitem').map(b => b.textContent)).toEqual(['📷 Take Photo', '🖼️ Photo Library']);
   expect(document.querySelector('input[type=file][capture]')).toBeTruthy();
   expect(document.querySelector('input[type=file]:not([capture])')).toBeTruthy();
+  ua.mockRestore();
+});
+
+it('elsewhere the photo button goes straight to the phone’s own picker', () => {
+  render(<App />);
+  const library = document.querySelector<HTMLInputElement>('input[type=file]:not([capture])')!;
+  const click = vi.spyOn(library, 'click').mockImplementation(() => {});
+  fireEvent.click(screen.getByText('📷 Upload Photo'));
+  expect(click).toHaveBeenCalled();
+  expect(screen.queryByRole('menu')).toBeNull();
+});
+
+it('the ? next to Teach my flowers opens the instructions', () => {
+  render(<App />);
+  fireEvent.click(screen.getByLabelText('How to teach your flowers'));
+  const dialog = screen.getByRole('dialog', { name: 'How to teach your flowers' });
+  expect(within(dialog).getByText(/春 夏 秋 冬/)).toBeTruthy();
+  fireEvent.click(within(dialog).getByLabelText('Close'));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
